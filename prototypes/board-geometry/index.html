@@ -1,0 +1,521 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>PROTOTYPE · Fourchette board geometry explorer</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root { --ink:#22262b; --soft:#5d6670; --line:#d9dde2; --bg:#f7f6f3; --card:#fff; --accent:#1f6f6a; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:15px/1.5 -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; color:var(--ink); background:var(--bg); }
+  header { padding:20px 28px 8px; max-width:1500px; margin:0 auto; }
+  h1 { font-size:22px; margin:0 0 6px; }
+  h1 small { font-size:12px; font-weight:600; letter-spacing:.08em; color:#fff; background:#b4532a; padding:2px 8px; border-radius:3px; vertical-align:middle; margin-right:8px; }
+  header p { margin:0; max-width:95ch; color:var(--soft); }
+  main { display:grid; grid-template-columns:minmax(420px, 1.25fr) minmax(380px, 1fr); gap:20px; padding:16px 28px 40px; max-width:1500px; margin:0 auto; align-items:start; }
+  @media (max-width:980px) { main { grid-template-columns:1fr; } }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:16px 18px; margin-bottom:16px; }
+  .card h2 { font-size:13px; text-transform:uppercase; letter-spacing:.07em; color:var(--soft); margin:0 0 10px; }
+  #boardCard { position:sticky; top:12px; }
+  svg { width:100%; height:auto; max-height:82vh; display:block; }
+  svg polygon.cell { cursor:pointer; stroke:#fff; stroke-width:.03; }
+  svg .noclick { pointer-events:none; }
+  .row { display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin-bottom:9px; }
+  .row > span.lab { width:118px; color:var(--soft); font-size:13px; flex:none; }
+  button { font:inherit; font-size:13.5px; padding:5px 10px; border:1px solid var(--line); background:#fff; border-radius:5px; cursor:pointer; color:var(--ink); }
+  button:hover { border-color:var(--accent); }
+  button.on { background:var(--accent); border-color:var(--accent); color:#fff; }
+  button.swatch { width:30px; height:28px; padding:0; border-width:2px; }
+  button.swatch.on { outline:2px solid var(--ink); outline-offset:1px; }
+  dl { display:grid; grid-template-columns:190px 1fr; gap:4px 12px; margin:0; }
+  dt { color:var(--soft); font-size:13px; } dd { margin:0; }
+  .changed { margin:0 0 12px; padding:8px 10px; background:#eef5f4; border-left:3px solid var(--accent); border-radius:3px; }
+  table { border-collapse:collapse; width:100%; font-size:13.5px; }
+  th, td { text-align:right; padding:4px 8px; border-bottom:1px solid var(--line); }
+  th:first-child, td:first-child { text-align:left; }
+  th { color:var(--soft); font-weight:600; font-size:12.5px; }
+  td.ref { color:var(--soft); }
+  .tabs { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:10px; }
+  .steps { display:flex; flex-direction:column; gap:6px; align-items:flex-start; }
+  .steps button { text-align:left; }
+  .steps button.next { border-color:var(--accent); box-shadow:0 0 0 2px #1f6f6a33; }
+  .hint { color:var(--soft); font-size:13px; margin:6px 0 0; }
+  .legend { display:flex; flex-wrap:wrap; gap:14px; font-size:12.5px; color:var(--soft); margin-top:8px; }
+  .legend i { display:inline-block; width:12px; height:12px; border-radius:50%; vertical-align:-1px; margin-right:4px; }
+</style>
+</head>
+<body>
+<header>
+  <h1><small>PROTOTYPE</small>Fourchette · board geometry explorer</h1>
+  <p><strong>The question:</strong> which cell shape and board outline, for each player count from 2 to 6, gives every player their own home side while the rook, bishop, knight, queen and king still feel like themselves, and does the pawn's double first step survive? Two families are compared: <strong>hexagon cells</strong> on one six-sided board for every player count, and <strong>warped squares</strong> wrapped round a centre point with a different board per player count. Place a piece, see where it can go, click a marked cell to move it. This is throwaway code; nothing is saved.</p>
+</header>
+<main>
+  <section>
+    <div class="card" id="boardCard">
+      <div id="board"></div>
+      <div class="legend">
+        <span><i style="background:#1f6f6a"></i>can move here</span>
+        <span><i style="background:none;border:2px solid #c0392b"></i>can capture here</span>
+        <span><i style="background:none;border:2px dashed #c0392b"></i>pawn would capture here</span>
+        <span><i style="background:#1f6f6a55;border-radius:2px"></i>where a pawn can ever get to by moving</span>
+        <span><i style="background:#1f6f6a22;border-radius:2px"></i>…and by also capturing</span>
+        <span><i style="background:#2b2b2b;border-radius:2px"></i>barrier</span>
+      </div>
+    </div>
+  </section>
+  <section>
+    <div class="card">
+      <h2>What you are looking at</h2>
+      <p class="changed" id="changed"></p>
+      <dl id="state"></dl>
+    </div>
+    <div class="card">
+      <h2>Try anything</h2>
+      <div id="controls"></div>
+      <p class="hint">Click an empty cell to place the chosen piece. Click a piece to select it. Click a marked cell to move the selected piece there.</p>
+    </div>
+    <div class="card">
+      <h2>How far each piece reaches on this board when it is empty</h2>
+      <table id="mobility"></table>
+      <p class="hint">Counted from every open cell. The grey column is the same count on an ordinary chessboard, as the yardstick for "feels like chess".</p>
+    </div>
+    <div class="card">
+      <h2>Guided walkthroughs</h2>
+      <div class="tabs" id="tabs"></div>
+      <p id="walkIntro"></p>
+      <div class="steps" id="steps"></div>
+    </div>
+  </section>
+</main>
+
+<!-- ======================================================================
+     THE LOGIC. Pure: no DOM. This is the part worth lifting out later.
+     A board is a set of cells plus four ways to step off a cell:
+       stepOrtho(id, heading) -> rook-style step   (across an edge)
+       stepDiag(id, heading)  -> bishop-style step (through a corner)
+       knight(id)             -> knight destinations
+       pawn(id, player)       -> forward steps and capture cells
+     Everything else (sliding, blocking, barriers) is shared by both families.
+     ====================================================================== -->
+<script id="logic">
+const Fourchette = (() => {
+  const mod = (a, n) => ((a % n) + n) % n;
+  const area = p => Math.abs(p.reduce((s, [x, y], i) => { const [u, v] = p[(i + 1) % p.length]; return s + x * v - u * y; }, 0)) / 2;
+  const centroid = p => [p.reduce((s, q) => s + q[0], 0) / p.length, p.reduce((s, q) => s + q[1], 0) / p.length];
+
+  // ---------------- Hexagon cells on a six-sided board ----------------
+  const HE = [[1,-1,0],[1,0,-1],[0,1,-1],[-1,1,0],[-1,0,1],[0,-1,1]];          // six edge directions (cube coords)
+  const HD = HE.map((e, i) => e.map((v, a) => v + HE[(i + 1) % 6][a]));          // six corner directions
+  const HEX_SIDES = [[0,1],[2,-1],[1,1],[0,-1],[2,1],[1,-1]];                    // [axis, sign], in order round the board
+  const HEX_SEATS = { 2:[0,3], 3:[0,2,4], 4:[0,1,3,4], 5:[0,1,2,3,4], 6:[0,1,2,3,4,5] };
+
+  function buildHex(N, players, wall) {
+    const seats = HEX_SEATS[players], cells = [], byId = new Map();
+    const hid = c => c[0] + ',' + c[2];
+    const dist = (c, s) => (N - 1) - HEX_SIDES[s][1] * c[HEX_SIDES[s][0]];
+    for (let x = -(N - 1); x <= N - 1; x++) for (let z = -(N - 1); z <= N - 1; z++) {
+      const y = -x - z; if (Math.abs(y) > N - 1) continue;
+      const c = [x, y, z], cx = Math.sqrt(3) * (x + z / 2), cy = 1.5 * z, poly = [];
+      for (let i = 0; i < 6; i++) { const a = Math.PI / 180 * (30 + 60 * i); poly.push([cx + Math.cos(a), cy + Math.sin(a)]); }
+      const cell = { id: hid(c), c, poly, center: [cx, cy], shade: mod(x - z, 3), shades: 3, zone: null, rank: null, preset: false };
+      seats.forEach((s, p) => { const d = dist(c, s); if (d <= 1 && seats.every(t => t === s || dist(c, t) > d)) { cell.zone = p; cell.rank = d; } });
+      if (wall && cell.zone === null) for (let s = 0; s < 6; s++) if (!seats.includes(s) && dist(c, s) <= 1) cell.preset = true;
+      cells.push(cell); byId.set(cell.id, cell);
+    }
+    const at = (c, d, k = 1) => { const id = hid([c[0] + k * d[0], c[1] + k * d[1], c[2] + k * d[2]]); return byId.has(id) ? id : null; };
+    const fwd = (s, dirs) => dirs.map((d, i) => i).filter(i => HEX_SIDES[s][1] * dirs[i][HEX_SIDES[s][0]] === -1);
+    return {
+      family: 'hex', players, cells, byId, size: N,
+      ortho: [0,1,2,3,4,5], diag: [0,1,2,3,4,5],
+      stepOrtho: (id, h) => { const t = at(byId.get(id).c, HE[h]); return t ? [{ id: t, h }] : []; },
+      stepDiag:  (id, h) => { const t = at(byId.get(id).c, HD[h]); return t ? [{ id: t, h }] : []; },
+      knight: id => { const c = byId.get(id).c, out = [];
+        for (let i = 0; i < 6; i++) for (const j of [i + 1, i + 5]) { const d = HE[i].map((v, a) => 2 * v + HE[j % 6][a]); const t = at(c, d); if (t) out.push(t); }
+        return out; },
+      pawn: (id, p) => { const c = byId.get(id).c, s = seats[p];
+        return { onStartRank: dist(c, s) === 1,
+          steps: fwd(s, HE).map(i => ({ id: at(c, HE[i]), next: [at(c, HE[i], 2)].filter(Boolean) })).filter(x => x.id),
+          captures: fwd(s, HD).map(i => at(c, HD[i])).filter(Boolean) }; },
+      seatAnchor: seats.map(s => centroid(cells.filter(c => dist(c.c, s) === 0).map(c => c.center))),
+      seatNeighbours: seats.map(s => [1, 5].filter(k => seats.includes((s + k) % 6)).length),
+      centreCount: null,
+    };
+  }
+
+  // ---------------- Warped squares round a centre point ----------------
+  // n players -> 2n kites, each a 4x4 grid. Two players gives the ordinary 8x8 board.
+  // Cell (k, i, j): kite k, i steps from the centre along one arm, j along the other.
+  function buildKite(n) {
+    const K = 2 * n, ap = 4, cells = [], byId = new Map();
+    const M = k => [ap * Math.cos(k * Math.PI / n), ap * Math.sin(k * Math.PI / n)];
+    const C = k => { const r = ap / Math.cos(Math.PI / K), a = (k + .5) * Math.PI / n; return [r * Math.cos(a), r * Math.sin(a)]; };
+    const P = (k, s, t) => { const m = M(k), c = C(k), m2 = M(k + 1); return [m[0]*s*(1-t) + c[0]*s*t + m2[0]*(1-s)*t, m[1]*s*(1-t) + c[1]*s*t + m2[1]*(1-s)*t]; };
+    const kid = (k, i, j) => mod(k, K) + ':' + i + ':' + j;
+    for (let k = 0; k < K; k++) for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) {
+      const poly = [P(k, i/4, j/4), P(k, (i+1)/4, j/4), P(k, (i+1)/4, (j+1)/4), P(k, i/4, (j+1)/4)];
+      const owner = mod((k % 2 ? k + 1 : k) / 2, n), rank = k % 2 ? 3 - j : 3 - i;
+      const cell = { id: kid(k, i, j), k, i, j, poly, center: centroid(poly), shade: (k + i + j) % 2, shades: 2, owner, zone: rank <= 1 ? owner : null, rank: rank <= 1 ? rank : null, homeRank: rank, preset: false };
+      cells.push(cell); byId.set(cell.id, cell);
+    }
+    const board = { family: 'kite', players: n, cells, byId, centreRule: 'fork', ortho: [0,1,2,3], diag: [0,1,2,3] };
+    // Rook headings: 0 toward centre along i, 1 outward along j, 2 outward along i, 3 toward centre along j.
+    board.stepOrtho = (id, h) => { const { k, i, j } = byId.get(id);
+      if (h === 0) return [i > 0 ? { id: kid(k, i - 1, j), h: 0 } : { id: kid(k + 1, j, 0), h: 1 }];
+      if (h === 3) return [j > 0 ? { id: kid(k, i, j - 1), h: 3 } : { id: kid(k - 1, 0, i), h: 2 }];
+      if (h === 2) return i < 3 ? [{ id: kid(k, i + 1, j), h: 2 }] : [];
+      return j < 3 ? [{ id: kid(k, i, j + 1), h: 1 }] : []; };
+    // Bishop headings: 0 (-,-) straight at the centre, 1 (-,+), 2 (+,+), 3 (+,-).
+    const DD = [[-1,-1],[-1,1],[1,1],[1,-1]];
+    board.stepDiag = (id, h) => { const { k, i, j } = byId.get(id), [ds, dt] = DD[h], ni = i + ds, nj = j + dt;
+      if (ni > 3 || nj > 3) return [];
+      if (ni >= 0 && nj >= 0) return [{ id: kid(k, ni, nj), h }];
+      if (ni < 0 && nj < 0) {                                   // through the centre point, where 2n cells meet
+        if (board.centreRule === 'closed') return [];
+        let ks = []; for (let m = 2; m < K; m += 2) ks.push(m);  // every same-shade cell round the centre
+        if (board.centreRule === 'opposite') ks = n % 2 ? [n - 1, n + 1] : [n];
+        return ks.map(m => ({ id: kid(k + m, 0, 0), h: 2 }));
+      }
+      if (ni < 0) return [{ id: kid(k + 1, nj, 0), h: dt > 0 ? 2 : 1 }];
+      return [{ id: kid(k - 1, 0, ni), h: ds > 0 ? 2 : 3 }]; };
+    // Knight by path: two straight then one sideways, or one straight then two sideways.
+    board.knight = id => { const out = new Set();
+      for (const h of [0,1,2,3]) for (const a of board.stepOrtho(id, h)) {
+        for (const b of board.stepOrtho(a.id, a.h)) for (const t of [1, 3]) for (const d of board.stepOrtho(b.id, (b.h + t) % 4)) out.add(d.id);
+        for (const t of [1, 3]) for (const e of board.stepOrtho(a.id, (a.h + t) % 4)) for (const f of board.stepOrtho(e.id, e.h)) out.add(f.id);
+      }
+      out.delete(id); return [...out]; };
+    // A pawn heads away from its own home side, and once in someone else's kite, toward that kite's home side.
+    board.pawn = (id, p) => { const c = byId.get(id), own = c.owner === p;
+      const f = c.k % 2 ? (own ? 3 : 1) : (own ? 0 : 2), capH = { 0:[0,1], 3:[0,3], 2:[2,3], 1:[1,2] }[f];
+      return { onStartRank: own && c.homeRank === 1,
+        steps: board.stepOrtho(id, f).map(a => ({ id: a.id, next: board.stepOrtho(a.id, a.h).map(x => x.id) })),
+        captures: [...new Set(capH.flatMap(h => board.stepDiag(id, h).map(x => x.id)))] }; };
+    board.seatAnchor = Array.from({ length: n }, (_, p) => M(2 * p));
+    board.seatNeighbours = Array.from({ length: n }, () => n > 2 ? 2 : 0);
+    board.centreCount = K;
+    return board;
+  }
+
+  // ---------------- Ordinary square cells ----------------
+  // Two players: the 8x8 board. Four players: a 14x14 square whose 3x3 corners are barriers,
+  // leaving an 8-wide home on each of the four sides.
+  function buildSquare(players) {
+    const four = players === 4, W = four ? 14 : 8, cut = four ? 3 : 0, cells = [], byId = new Map();
+    const F = [[0,-1],[-1,0],[0,1],[1,0]];                       // forward for a seat on the bottom, right, top, left
+    const seats = four ? [0,1,2,3] : [0,2];
+    const sid = (c, r) => 's' + c + '_' + r;
+    const dist = (c, r, s) => [W - 1 - r, W - 1 - c, r, c][s];
+    for (let c = 0; c < W; c++) for (let r = 0; r < W; r++) {
+      const x = c - (W - 1) / 2, y = r - (W - 1) / 2, inC = v => v < cut || v >= W - cut;
+      const cell = { id: sid(c, r), c, r, poly: [[x-.5,y-.5],[x+.5,y-.5],[x+.5,y+.5],[x-.5,y+.5]], center: [x, y], shade: (c + r) % 2, shades: 2, zone: null, rank: null, preset: inC(c) && inC(r) };
+      if (!cell.preset) seats.forEach((s, p) => { const d = dist(c, r, s); if (d <= 1) { cell.zone = p; cell.rank = d; } });
+      cells.push(cell); byId.set(cell.id, cell);
+    }
+    const O = [[0,-1],[1,0],[0,1],[-1,0]], D = [[1,-1],[1,1],[-1,1],[-1,-1]];
+    const at = (id, d, k = 1) => { const a = byId.get(id), t = sid(a.c + k * d[0], a.r + k * d[1]); return byId.has(t) ? t : null; };
+    return {
+      family: 'square', players, cells, byId, ortho: [0,1,2,3], diag: [0,1,2,3],
+      stepOrtho: (id, h) => { const t = at(id, O[h]); return t ? [{ id: t, h }] : []; },
+      stepDiag:  (id, h) => { const t = at(id, D[h]); return t ? [{ id: t, h }] : []; },
+      knight: id => [[1,2],[2,1],[-1,2],[-2,1],[1,-2],[2,-1],[-1,-2],[-2,-1]].map(d => at(id, d)).filter(Boolean),
+      pawn: (id, p) => { const f = F[seats[p]], a = byId.get(id), one = at(id, f);
+        return { onStartRank: dist(a.c, a.r, seats[p]) === 1,
+          steps: one ? [{ id: one, next: [at(id, f, 2)].filter(Boolean) }] : [],
+          captures: [-1, 1].map(k => at(id, [f[0] + k * f[1], f[1] + k * f[0]])).filter(Boolean) }; },
+      seatAnchor: seats.map(s => [-F[s][0], -F[s][1]]),
+      seatNeighbours: seats.map(() => four ? 2 : 0),
+      centreCount: null,
+    };
+  }
+
+  // ---------------- Shared movement ----------------
+  // pos = { pieces: { cellId: { type, player } }, barriers: Set of cellIds }
+  function slide(board, pos, id, me, stepFn, headings, maxSteps) {
+    const moves = [], captures = [], seen = new Set([id]), visited = new Set();
+    const stack = headings.map(h => ({ id, h, n: 0 }));
+    while (stack.length) {
+      const cur = stack.pop(); if (cur.n >= maxSteps) continue;
+      for (const nx of stepFn(cur.id, cur.h)) {
+        if (pos.barriers.has(nx.id)) continue;                 // barriers stop sliding pieces
+        const occ = pos.pieces[nx.id];
+        if (occ) { if (occ.player !== me && !seen.has(nx.id)) { seen.add(nx.id); captures.push(nx.id); } continue; }
+        if (!seen.has(nx.id)) { seen.add(nx.id); moves.push(nx.id); }
+        const key = nx.id + '|' + nx.h; if (visited.has(key)) continue; visited.add(key);
+        stack.push({ id: nx.id, h: nx.h, n: cur.n + 1 });
+      }
+    }
+    return { moves, captures };
+  }
+  const join = (a, b) => ({ moves: [...new Set([...a.moves, ...b.moves])], captures: [...new Set([...a.captures, ...b.captures])] });
+
+  function movesOfType(board, pos, id, type, player, opts = {}) {
+    const R = max => slide(board, pos, id, player, board.stepOrtho, board.ortho, max);
+    const B = max => slide(board, pos, id, player, board.stepDiag, board.diag, max);
+    const res = { moves: [], captures: [], threats: [] };
+    if (type === 'R') Object.assign(res, R(Infinity));
+    if (type === 'B') Object.assign(res, B(Infinity));
+    if (type === 'Q') Object.assign(res, join(R(Infinity), B(Infinity)));
+    if (type === 'K') Object.assign(res, join(R(1), B(1)));
+    if (type === 'N') for (const t of board.knight(id)) {       // knights jump over barriers but cannot land on one
+      if (pos.barriers.has(t)) continue; const occ = pos.pieces[t];
+      if (!occ) res.moves.push(t); else if (occ.player !== player) res.captures.push(t);
+    }
+    if (type === 'P') {
+      const pw = board.pawn(id, player), free = t => !pos.barriers.has(t) && !pos.pieces[t];
+      for (const s of pw.steps) if (free(s.id)) { res.moves.push(s.id);
+        if (opts.doubleStep && pw.onStartRank) for (const d of s.next) if (free(d)) res.moves.push(d); }
+      for (const t of pw.captures) { if (pos.barriers.has(t)) continue; const occ = pos.pieces[t];
+        if (occ && occ.player !== player) res.captures.push(t); else if (!occ) res.threats.push(t); }
+    }
+    return res;
+  }
+  const movesFor = (board, pos, id, opts) => { const p = pos.pieces[id]; return movesOfType(board, pos, id, p.type, p.player, opts); };
+
+  // Every cell a pawn could ever stand on: by plain moves, and by moves plus captures.
+  function pawnReach(board, pos, id, player) {
+    const walk = withCaps => { const seen = new Set([id]), q = [id];
+      while (q.length) { const cur = q.pop(), pw = board.pawn(cur, player);
+        for (const t of [...pw.steps.map(s => s.id), ...(withCaps ? pw.captures : [])]) if (!seen.has(t) && !pos.barriers.has(t)) { seen.add(t); q.push(t); } }
+      seen.delete(id); return seen; };
+    const rows = set => [...new Set([...set].map(t => board.byId.get(t)).filter(c => c.zone !== null && c.rank === 0 && c.zone !== player).map(c => c.zone))].sort();
+    const byMove = walk(false), byCapture = walk(true);
+    return { byMove, byCapture, rowsByMove: rows(byMove), rowsByCapture: rows(byCapture) };
+  }
+
+  function mobility(board, barriers) {
+    const pos = { pieces: {}, barriers }, open = board.cells.filter(c => !barriers.has(c.id)), out = {};
+    for (const type of ['R','B','N','Q','K']) { const counts = open.map(c => movesOfType(board, pos, c.id, type, 0).moves.length);
+      out[type] = { min: Math.min(...counts), max: Math.max(...counts), avg: counts.reduce((a, b) => a + b, 0) / counts.length }; }
+    return out;
+  }
+
+  // How many bishops it takes to be able to reach every open cell.
+  function bishopsNeeded(board, barriers) {
+    const pos = { pieces: {}, barriers }, seen = new Set(); let groups = 0;
+    for (const c of board.cells) { if (barriers.has(c.id) || seen.has(c.id)) continue;
+      const q = [c.id]; seen.add(c.id); let size = 0;
+      while (q.length) { const cur = q.pop(); size++; for (const t of movesOfType(board, pos, cur, 'B', 0).moves) if (!seen.has(t)) { seen.add(t); q.push(t); } }
+      if (size > 1) groups++; }
+    return groups;
+  }
+
+  return { buildHex, buildKite, buildSquare, movesFor, movesOfType, pawnReach, mobility, bishopsNeeded, area };
+})();
+if (typeof module !== 'undefined') module.exports = Fourchette;
+</script>
+
+<!-- ======================================================================
+     THE PAGE. Throwaway shell over the logic above.
+     ====================================================================== -->
+<script>
+const COLOURS = ['#d64545', '#2f6fd0', '#2e9e55', '#e09a00', '#8a4fc7', '#149a9a'];
+const NAMES = ['Red', 'Blue', 'Green', 'Amber', 'Purple', 'Teal'];
+const GLYPH = { K:'♚', Q:'♛', R:'♜', B:'♝', N:'♞', P:'♟' };
+const PIECE = { K:'king', Q:'queen', R:'rook', B:'bishop', N:'knight', P:'pawn' };
+const CHESS = { R:[14,14,14], B:[7,8.75,13], N:[2,5.25,8], Q:[21,22.75,27], K:[3,6.56,8] };
+const HEX_FILL = ['#f3ead6', '#dccba6', '#bfa678'], SQ_FILL = ['#f1e7d2', '#bd9f70'];
+const CENTRE = { fork:'branch to every same-shade cell', opposite:'continue only to the cell most nearly opposite', closed:'stop: nothing crosses the centre diagonally' };
+
+const S = { family:'hex', players:6, hexSize:7, wall:false, centreRule:'fork', doubleStep:true, viewFrom:0,
+            tool:'place', type:'Q', player:0, pieces:{}, barriers:new Set(), selected:null, board:null,
+            note:'Start by placing a piece, or pick a walkthrough at the bottom.', walk:0, step:0 };
+
+function rebuild() {
+  if (S.family === 'square' && S.players !== 2 && S.players !== 4) S.family = 'hex';
+  S.board = S.family === 'hex' ? Fourchette.buildHex(S.hexSize, S.players, S.wall) : S.family === 'square' ? Fourchette.buildSquare(S.players) : Fourchette.buildKite(S.players);
+  S.board.centreRule = S.centreRule;
+  S.pieces = {}; S.selected = null;
+  S.barriers = new Set(S.board.cells.filter(c => c.preset).map(c => c.id));
+  S.viewFrom = Math.min(S.viewFrom, S.players - 1); S.player = Math.min(S.player, S.players - 1);
+}
+function setup(cfg) {
+  const players = cfg.players ?? S.players;
+  Object.assign(S, { hexSize: players <= 3 ? 6 : 7, wall: false, centreRule:'fork', doubleStep:true, viewFrom:0 }, cfg);
+  rebuild();
+}
+const put = (id, type, player) => { S.pieces[id] = { type, player }; };
+const pos = () => ({ pieces: S.pieces, barriers: S.barriers });
+const boardName = () => S.family === 'square' ? (S.players === 2 ? 'Square cells: the ordinary 8×8 chessboard' : 'Square cells: a 14×14 square with the corners blocked, one home on each of the four sides') : S.family === 'hex'
+  ? `Hexagon cells, six-sided board, ${S.hexSize} cells along each side`
+  : (S.players === 2 ? 'Warped squares for two players, which is the ordinary 8×8 chessboard' : `Warped squares, ${2 * S.players} blocks of 4×4 round a centre point`);
+
+const controls = {
+  family: v => { S.family = v; setup({}); S.note = S.family !== v ? 'Square cells only make a fair board for 2 or 4 players, so this shows hexagon cells instead.' : 'Switched board family. The board was cleared.'; },
+  players: v => { const was = S.family; setup({ players: +v }); S.note = `Now ${v} players. The board was cleared.` + (was !== S.family ? ' Square cells only work for 2 or 4 players, so this shows hexagon cells.' : ''); },
+  hexSize: v => { S.hexSize = +v; rebuild(); S.note = `Hexagon board resized to ${v} cells along each side.`; },
+  wall: v => { S.wall = v === '1'; rebuild(); S.note = S.wall ? 'Empty sides are now walled off with barriers.' : 'Empty sides are open again.'; },
+  centreRule: v => { S.centreRule = v; S.board.centreRule = v; S.note = 'Diagonal moves reaching the centre point now ' + CENTRE[v] + '.'; },
+  doubleStep: v => { S.doubleStep = v === '1'; S.note = 'Pawn double first step is ' + (S.doubleStep ? 'on.' : 'off.'); },
+  viewFrom: v => { S.viewFrom = +v; S.note = `Board turned so ${NAMES[v]}'s home side is at the bottom.`; },
+  tool: v => { S.tool = v; S.note = v === 'barrier' ? 'Click cells to add or remove barriers.' : 'Click an empty cell to place the chosen piece.'; },
+  type: v => { S.type = v; S.tool = 'place'; S.note = `Placing ${PIECE[v]}s.`; },
+  player: v => { S.player = +v; S.tool = 'place'; S.note = `Placing ${NAMES[v]}'s pieces.`; },
+  swap: v => { if (S.selected) { S.pieces[S.selected].type = v; S.note = `Changed the selected piece to a ${PIECE[v]}.`; } },
+  remove: () => { if (S.selected) { delete S.pieces[S.selected]; S.selected = null; S.note = 'Removed the selected piece.'; } },
+  clear: () => { S.pieces = {}; S.selected = null; S.note = 'All pieces removed.'; },
+};
+
+function clickCell(id) {
+  const sel = S.selected && S.pieces[S.selected] ? S.selected : null;
+  if (sel && sel !== id) {
+    const mv = Fourchette.movesFor(S.board, pos(), sel, S);
+    if (mv.moves.includes(id) || mv.captures.includes(id)) {
+      const took = S.pieces[id], p = S.pieces[sel];
+      S.pieces[id] = p; delete S.pieces[sel]; S.selected = id;
+      S.note = `${NAMES[p.player]}'s ${PIECE[p.type]} moved` + (took ? ` and captured ${NAMES[took.player]}'s ${PIECE[took.type]}.` : '.');
+      return;
+    }
+  }
+  if (S.tool === 'barrier' && !S.pieces[id]) {
+    S.barriers.has(id) ? S.barriers.delete(id) : S.barriers.add(id); S.note = 'Barrier toggled.'; return;
+  }
+  if (S.pieces[id]) { S.selected = id; const p = S.pieces[id]; S.note = `Selected ${NAMES[p.player]}'s ${PIECE[p.type]}.`; return; }
+  if (S.barriers.has(id)) { S.note = 'That cell is a barrier. Switch to the barrier tool to remove it.'; return; }
+  if (S.tool === 'place') { put(id, S.type, S.player); S.selected = id; S.note = `Placed ${NAMES[S.player]}'s ${PIECE[S.type]}.`; }
+}
+
+// ---- Walkthroughs: every step sets the whole scene, so each one always looks the same ----
+const scene = (cfg, pieces, select, note) => () => { setup(cfg); pieces.forEach(p => put(...p)); S.selected = select; if (cfg.centreRule) S.board.centreRule = cfg.centreRule; S.note = note; };
+const WALKS = [
+  { name:'Square cells, two and four players', intro:'The original board. Two players get ordinary chess. Four players get one bigger square with a home on every side and the corners blocked by barriers. Every piece moves exactly as in chess.', steps:[
+    ['Two players: ordinary chess', scene({ family:'square', players:2 }, [['s3_4','Q',0]], 's3_4', 'The ordinary 8×8 board. The reach table below matches chess exactly.')],
+    ['Lay out the four-player board', scene({ family:'square', players:4 }, [], null, 'A 14×14 square with each 3×3 corner blocked. Each side is an eight-wide home, two rows deep, and all four seats are alike.')],
+    ['A queen in the middle', scene({ family:'square', players:4 }, [['s6_7','Q',0]], 's6_7', 'Eight directions, as in chess, but longer lines: the board is 14 across.')],
+    ['A bishop and a knight', scene({ family:'square', players:4 }, [['s5_12','B',0],['s8_12','N',0]], 's5_12', 'Two bishops cover the board, and the knight has its usual eight jumps. Click the knight to see them.')],
+    ['A pawn on Red\'s second row', scene({ family:'square', players:4 }, [['s6_12','P',0],['s5_11','N',1]], 's6_12', 'The pawn marches straight at the player opposite. By moving alone it has nothing to steer with; it only changes file by capturing, and its neighbours\' pawns cross its path at right angles.')],
+    ['A neighbour\'s pawn crossing', scene({ family:'square', players:4 }, [['s6_10','P',0],['s7_9','P',1],['s5_9','P',3]], 's6_10', 'Red\'s pawn can capture either neighbour\'s pawn, and each of them can capture it: pawns from adjacent sides attack each other sideways-on.')],
+  ]},
+  { name:'Hexagons, six players', intro:'One board where every side is somebody\'s home side. Watch how many directions each piece gets and how the bishop is tied to one of three shades.', steps:[
+    ['Lay out the six-player board', scene({ family:'hex', players:6 }, [], null, 'Six home sides. Tinted cells are where each force would start: two rows, with the corners left neutral because two neighbours would otherwise share them.')],
+    ['Put a rook in the middle', scene({ family:'hex', players:6 }, [['0,0','R',0]], '0,0', 'A rook slides through cell edges, so it has six directions here instead of four.')],
+    ['Make it a bishop', scene({ family:'hex', players:6 }, [['0,0','B',0]], '0,0', 'A bishop slides through cell corners and squeezes between two cells to do it. It only ever stands on one of the three shades, so covering the board takes three bishops.')],
+    ['Make it a knight', scene({ family:'hex', players:6 }, [['0,0','N',0]], '0,0', 'Two steps straight then one step off to either side gives twelve landing cells in a ring.')],
+    ['Make it a queen with enemies around', scene({ family:'hex', players:6 }, [['0,0','Q',0],['3,-3','P',1],['-2,0','N',3],['2,2','R',2],['0,3','B',0]], '0,0', 'Twelve directions. Red rings are captures; the queen\'s own bishop blocks one line.')],
+    ['A pawn on Red\'s second row', scene({ family:'hex', players:6 }, [['5,-2','P',0],['4,-3','N',2]], '5,-2', 'Two forward steps to choose between on every move: that is the steering. It captures on the two forward corners. The shading shows everywhere this pawn could ever get to.')],
+  ]},
+  { name:'Hexagons, four or five players', intro:'A six-sided board has two sides too many for four players and one too many for five. The spare sides can be left open or walled off with barriers. Look at who sits next to whom.', steps:[
+    ['Four players, spare sides walled off', scene({ family:'hex', players:4, wall:true }, [], null, 'Two pairs of neighbours facing each other across the board. Each player has one neighbour beside them and a wall on the other side.')],
+    ['Four players, spare sides open', scene({ family:'hex', players:4, wall:false }, [], null, 'Same seats without the walls: the two empty sides are open flanks.')],
+    ['Five players, spare side walled off', scene({ family:'hex', players:5, wall:true }, [], null, 'Three players have a neighbour on both sides; the two next to the wall have only one. The seats are not equal.')],
+    ['Five players: a queen next to the wall', scene({ family:'hex', players:5, wall:true }, [['2,2','Q',4]], '2,2', 'Sliding pieces stop at barriers, so the wall also shortens lines near it.')],
+  ]},
+  { name:'Warped squares, three players', intro:'Three half-chessboards bent round a centre point. Away from the centre everything is ordinary chess. The centre, where six cells meet, is the price.', steps:[
+    ['Lay out the three-player board', scene({ family:'kite', players:3 }, [], null, 'Each player has an ordinary two-row home of eight files. Three of the six sides are home sides; the other three are neutral edges where neighbours\' flanks meet.')],
+    ['A rook whose line bends', scene({ family:'kite', players:3 }, [['0:3:1','R',0]], '0:3:1', 'The rook follows the files and ranks, which bend where two blocks join. Its lines never pass through the centre point.')],
+    ['A bishop aimed at the centre', scene({ family:'kite', players:3 }, [['0:2:2','B',0]], '0:2:2', 'On reaching the centre the diagonal has two ways to continue, and here the bishop may take either.')],
+    ['Same bishop, centre closed', scene({ family:'kite', players:3, centreRule:'closed' }, [['0:2:2','B',0]], '0:2:2', 'With the centre closed to diagonals the bishop stops short. Simpler, but the long diagonal is dead.')],
+    ['A knight beside the centre', scene({ family:'kite', players:3 }, [['0:0:0','N',0]], '0:0:0', 'Next to the centre, "two then one" and "one then two" land on different cells, so the knight has more than eight jumps.')],
+    ['A king beside the centre', scene({ family:'kite', players:3 }, [['0:0:0','K',0]], '0:0:0', 'The king steps once in any rook or bishop direction; across the centre that follows the diagonal rule chosen above.')],
+    ['A pawn on its second row', scene({ family:'kite', players:3 }, [['0:2:1','P',0]], '0:2:1', 'This pawn\'s file decides which opponent it marches toward. Steering only happens by capturing.')],
+  ]},
+  { name:'Warped squares, six players', intro:'The same construction with twelve blocks. Every player still has an ordinary eight-file home, but twelve thin cells now meet at the centre.', steps:[
+    ['Lay out the six-player board', scene({ family:'kite', players:6 }, [], null, 'Six home sides and six neutral edges. Look at how thin the cells get toward the centre.')],
+    ['A queen beside the centre', scene({ family:'kite', players:6 }, [['0:0:0','Q',0]], '0:0:0', 'With branching allowed, a diagonal reaching the centre has five ways to continue.')],
+    ['Same queen, straight across only', scene({ family:'kite', players:6, centreRule:'opposite' }, [['0:0:0','Q',0]], '0:0:0', 'Only the continuation most nearly opposite is allowed.')],
+    ['A bishop from its home row', scene({ family:'kite', players:6 }, [['0:3:3','B',0]], '0:3:3', 'A bishop on the long diagonal sprays into five other territories at once.')],
+    ['A pawn on its second row', scene({ family:'kite', players:6 }, [['0:2:1','P',0]], '0:2:1', 'By moving alone this pawn can only ever reach one neighbour. The other four opponents are out of its reach unless it captures across the centre.')],
+  ]},
+  { name:'Two players, both ways', intro:'Two players must still work. One family gives ordinary chess exactly; the other gives hexagonal chess.', steps:[
+    ['Warped squares for two', scene({ family:'kite', players:2 }, [['0:1:1','N',0]], '0:1:1', 'With two players the construction is the ordinary 8×8 board, and the reach table below matches chess exactly.')],
+    ['Hexagons for two', scene({ family:'hex', players:2 }, [['0,0','Q',0]], '0,0', 'Two players on opposite sides of the hexagon, four sides unused.')],
+    ['Hexagons for two, spare sides walled', scene({ family:'hex', players:2, wall:true }, [['0,0','Q',0]], '0,0', 'The same board with the four unused sides walled off.')],
+  ]},
+  { name:'Four players, side by side', intro:'The player count where the two families differ most. Compare the same pawn on each.', steps:[
+    ['Warped squares: a pawn', scene({ family:'kite', players:4 }, [['0:2:1','P',0]], '0:2:1', 'Four ordinary homes and equal seats, but the pawn reaches one neighbour only and never the player opposite.')],
+    ['Warped squares: a bishop through the centre', scene({ family:'kite', players:4 }, [['0:2:2','B',0]], '0:2:2', 'Eight cells meet at the centre; the diagonal has three ways on.')],
+    ['Hexagons: a pawn', scene({ family:'hex', players:4, wall:true }, [['5,-2','P',0]], '5,-2', 'The pawn fans out toward the far sides and can be steered, but the seats are two pairs, not four equals.')],
+    ['Hexagons: a rook', scene({ family:'hex', players:4, wall:true }, [['0,0','R',0]], '0,0', 'Six rook directions; the walls cut two of them short.')],
+  ]},
+];
+
+// ---- Rendering ----
+const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+const btn = (k, v, label, on) => `<button data-k="${k}" data-v="${v}" class="${on ? 'on' : ''}">${label}</button>`;
+const swatch = (k, p, on) => `<button data-k="${k}" data-v="${p}" class="swatch ${on ? 'on' : ''}" style="background:${COLOURS[p]}" title="${NAMES[p]}"></button>`;
+const row = (label, html) => `<div class="row"><span class="lab">${label}</span>${html}</div>`;
+
+function renderBoard() {
+  const b = S.board, an = b.seatAnchor[S.viewFrom], rot = Math.PI / 2 - Math.atan2(an[1], an[0]), co = Math.cos(rot), si = Math.sin(rot);
+  const T = ([x, y]) => [x * co - y * si, x * si + y * co];
+  const sel = S.selected && S.pieces[S.selected] ? S.selected : null;
+  const mv = sel ? Fourchette.movesFor(b, pos(), sel, S) : { moves: [], captures: [], threats: [] };
+  const reach = sel && S.pieces[sel].type === 'P' ? Fourchette.pawnReach(b, pos(), sel, S.pieces[sel].player) : null;
+  let minX = 1e9, minY = 1e9, maxX = -1e9, maxY = -1e9, base = '', over = '', marks = '', glyphs = '';
+  for (const c of b.cells) {
+    const pts = c.poly.map(T), [cx, cy] = T(c.center), r = Math.sqrt(Fourchette.area(c.poly));
+    pts.forEach(([x, y]) => { minX = Math.min(minX, x); maxX = Math.max(maxX, x); minY = Math.min(minY, y); maxY = Math.max(maxY, y); });
+    const P = pts.map(p => p.map(v => v.toFixed(3)).join(',')).join(' ');
+    const barrier = S.barriers.has(c.id);
+    base += `<polygon class="cell" data-id="${c.id}" points="${P}" fill="${barrier ? '#2b2b2b' : (c.shades === 3 ? HEX_FILL : SQ_FILL)[c.shade]}"/>`;
+    if (!barrier && c.zone !== null) over += `<polygon class="noclick" points="${P}" fill="${COLOURS[c.zone]}" opacity="${c.rank === 0 ? .5 : .3}"/>`;
+    if (reach && reach.byCapture.has(c.id)) over += `<polygon class="noclick" points="${P}" fill="#1f6f6a" opacity="${reach.byMove.has(c.id) ? .38 : .15}"/>`;
+    if (c.id === sel) over += `<polygon class="noclick" points="${P}" fill="none" stroke="#111" stroke-width=".09"/>`;
+    if (mv.moves.includes(c.id)) marks += `<circle class="noclick" cx="${cx}" cy="${cy}" r="${r * .17}" fill="#1f6f6a" stroke="#fff" stroke-width=".03"/>`;
+    if (mv.captures.includes(c.id)) marks += `<circle class="noclick" cx="${cx}" cy="${cy}" r="${r * .42}" fill="none" stroke="#c0392b" stroke-width=".09"/>`;
+    if (mv.threats.includes(c.id)) marks += `<circle class="noclick" cx="${cx}" cy="${cy}" r="${r * .3}" fill="none" stroke="#c0392b" stroke-width=".05" stroke-dasharray=".1 .1"/>`;
+    const p = S.pieces[c.id];
+    if (p) glyphs += `<text class="noclick" x="${cx}" y="${cy}" font-size="${r * .82}" text-anchor="middle" dominant-baseline="central" fill="${COLOURS[p.player]}" stroke="#111" stroke-width=".035" paint-order="stroke">${GLYPH[p.type]}</text>`;
+  }
+  const pad = .4;
+  document.getElementById('board').innerHTML = `<svg viewBox="${minX - pad} ${minY - pad} ${maxX - minX + 2 * pad} ${maxY - minY + 2 * pad}">${base}${over}${marks}${glyphs}</svg>`;
+  return { sel, mv, reach };
+}
+
+function render() {
+  const b = S.board, { sel, mv, reach } = renderBoard();
+  const open = b.cells.filter(c => !S.barriers.has(c.id)).length, list = a => a.length ? a.map(p => NAMES[p]).join(', ') : 'nobody';
+  const zone = Array.from({ length: S.players }, (_, p) => b.cells.filter(c => c.zone === p && !S.barriers.has(c.id)).length);
+  const seatText = Array.from({ length: S.players }, (_, p) => `${NAMES[p]}: ${zone[p]} home cells, ${['no neighbour beside them', 'a neighbour on one side', 'neighbours on both sides'][b.seatNeighbours[p]]}`).join('<br>');
+  const fair = new Set(b.seatNeighbours).size === 1 && new Set(zone).size === 1;
+  const rowsOut = [
+    ['Board', boardName()], ['Players', S.players],
+    ['Open cells', `${open} (${(open / S.players).toFixed(1)} per player), plus ${S.barriers.size} barriers`],
+    ['Seats', seatText], ['Are all seats alike?', fair ? 'Yes' : 'No: see the list above'],
+    ['Bishops needed to cover the board', Fourchette.bishopsNeeded(b, S.barriers)],
+  ];
+  if (b.centreCount) rowsOut.push(['Cells meeting at the centre', b.centreCount + (b.centreCount > 4 ? `: a diagonal reaching it must ${CENTRE[S.centreRule]}` : ', as on an ordinary board')]);
+  if (sel) { const p = S.pieces[sel];
+    rowsOut.push(['Selected piece', `${NAMES[p.player]}'s ${PIECE[p.type]}`], ['It can move to', `${mv.moves.length} cells`], ['It can capture on', `${mv.captures.length} cells`]);
+    if (reach) rowsOut.push(['Back rows it can reach by moving', list(reach.rowsByMove)], ['…and if it also captures', list(reach.rowsByCapture)]);
+  } else rowsOut.push(['Selected piece', 'none']);
+  document.getElementById('state').innerHTML = rowsOut.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('');
+  document.getElementById('changed').textContent = S.note;
+
+  let c = row('Board family', btn('family', 'hex', 'Hexagon cells', S.family === 'hex') + btn('family', 'kite', 'Warped squares', S.family === 'kite') + btn('family', 'square', 'Square cells (2 or 4 players)', S.family === 'square'));
+  c += row('Players', [2,3,4,5,6].map(n => btn('players', n, n, S.players === n)).join(''));
+  if (S.family === 'hex') {
+    c += row('Cells per side', [5,6,7,8,9].map(n => btn('hexSize', n, n, S.hexSize === n)).join(''));
+    c += row('Unused sides', btn('wall', '0', 'Left open', !S.wall) + btn('wall', '1', 'Walled off with barriers', S.wall));
+  } else if (S.family === 'kite' && S.players > 2) {
+    c += row('Diagonals at the centre', btn('centreRule', 'fork', 'Branch every way', S.centreRule === 'fork') + btn('centreRule', 'opposite', 'Straight across only', S.centreRule === 'opposite') + btn('centreRule', 'closed', 'Closed', S.centreRule === 'closed'));
+  }
+  c += row('Pawn double first step', btn('doubleStep', '1', 'On', S.doubleStep) + btn('doubleStep', '0', 'Off', !S.doubleStep));
+  c += row('View from', Array.from({ length: S.players }, (_, p) => swatch('viewFrom', p, S.viewFrom === p)).join(''));
+  c += row('Place a piece', Object.keys(GLYPH).map(t => btn('type', t, GLYPH[t] + ' ' + PIECE[t], S.tool === 'place' && S.type === t)).join(''));
+  c += row('Belonging to', Array.from({ length: S.players }, (_, p) => swatch('player', p, S.player === p)).join(''));
+  c += row('Or', btn('tool', 'barrier', 'Add or remove barriers', S.tool === 'barrier') + btn('clear', '', 'Remove all pieces', false));
+  if (sel) c += row('Selected piece', Object.keys(GLYPH).map(t => btn('swap', t, 'Make it a ' + PIECE[t], false)).join('') + btn('remove', '', 'Remove it', false));
+  document.getElementById('controls').innerHTML = c;
+
+  const m = Fourchette.mobility(b, S.barriers);
+  document.getElementById('mobility').innerHTML = '<tr><th>Piece</th><th>Fewest</th><th>Average</th><th>Most</th><th>Ordinary chess</th></tr>' +
+    ['R','B','N','Q','K'].map(t => `<tr><td>${GLYPH[t]} ${PIECE[t]}</td><td>${m[t].min}</td><td>${m[t].avg.toFixed(1)}</td><td>${m[t].max}</td><td class="ref">${CHESS[t][0]} / ${CHESS[t][1]} / ${CHESS[t][2]}</td></tr>`).join('');
+
+  document.getElementById('tabs').innerHTML = WALKS.map((w, i) => `<button data-walk="${i}" class="${i === S.walk ? 'on' : ''}">${esc(w.name)}</button>`).join('');
+  document.getElementById('walkIntro').textContent = WALKS[S.walk].intro;
+  document.getElementById('steps').innerHTML = WALKS[S.walk].steps.map(([label], i) => `<button data-step="${i}" class="${i === S.step ? 'next' : ''}">${i + 1}. ${esc(label)}</button>`).join('');
+}
+
+document.addEventListener('click', e => {
+  const t = e.target.closest('[data-id],[data-k],[data-walk],[data-step]'); if (!t) return;
+  if (t.dataset.id) clickCell(t.dataset.id);
+  else if (t.dataset.k) controls[t.dataset.k](t.dataset.v);
+  else if (t.dataset.walk) { S.walk = +t.dataset.walk; S.step = 0; }
+  else { const i = +t.dataset.step; WALKS[S.walk].steps[i][1](); S.step = Math.min(i + 1, WALKS[S.walk].steps.length - 1); }
+  render();
+});
+
+rebuild(); render();
+</script>
+</body>
+</html>
