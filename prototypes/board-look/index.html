@@ -1,0 +1,302 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Fourchette: board look prototype</title>
+<!--
+  PROTOTYPE. Throwaway. Never merged.
+  Question: what do the board, cells, barriers, hill, pieces and six player colours look like,
+  on a phone and on a laptop, with each player's home side nearest them?
+  Plan: three variants of the in-game screen on this one page, switchable via ?variant=A|B|C.
+  Other params: players=2|3|4|5|6, seat=0..5 (who is looking), frame=fit|phone.
+  Assumptions (no PRODUCT.md yet): friends in one room, each on their own phone or laptop,
+  mixed lighting, glancing between the screen and each other.
+  The position shown is invented for looks; no rules are enforced here.
+-->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..125,400..900&family=Bricolage+Grotesque:opsz,wght@12..96,400..800&family=Fraunces:opsz,wght@9..144,400..700&family=Instrument+Sans:wght@400..700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:#1b1b1f;font-family:'Instrument Sans',system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+svg{display:block}
+.frame{height:calc(100vh - 64px)}
+.frame.phone{width:390px;height:780px;max-height:calc(100vh - 88px);margin:12px auto 0;border-radius:38px;overflow:hidden;box-shadow:0 0 0 10px #000,0 24px 60px rgba(0,0,0,.5)}
+.stage{height:100%;container-type:size}
+.root{height:100%;position:relative;overflow:hidden}
+.num{font-variant-numeric:tabular-nums}
+.sw{display:inline-block;width:.8em;height:.8em;border-radius:50%;background:var(--pc);flex:none}
+
+/* shared svg pieces of structure; every colour comes from the variant */
+.board{width:100%;height:100%}
+.cell{stroke-linejoin:round}
+.lane{fill:none;stroke-linecap:round;stroke-linejoin:round}
+.pc text{text-anchor:middle;dominant-baseline:central}
+
+/* ---------- A: Boxwood. The Frooktions board, grown up. ---------- */
+.vA{--c0:#f4ead2;--c1:#e0c79a;--c2:#cfae77;--ink:#2a1f14;--frame:#6f4626;--hill:#f0b90b;--hedge:#2f5b3a;--hedge2:#4f8a58;
+  --p0:#cf3b2b;--p1:#2b5fc7;--p2:#2a8a55;--p3:#e8801a;--p4:#8a3fb0;--p5:#0e8f9c;
+  background:#f6efe0;color:var(--ink);display:grid;grid-template-columns:minmax(0,1fr) 300px;font-family:'Instrument Sans',system-ui,sans-serif}
+.vA .play{padding:20px;display:grid;place-items:center;min-height:0;min-width:0}
+.vA .boardwrap{width:min(100%,calc(100cqh - 40px));aspect-ratio:1;filter:drop-shadow(0 10px 18px rgba(74,46,20,.28))}
+.vA .under{fill:var(--frame);stroke:var(--frame);stroke-width:.34;stroke-linejoin:round}
+.vA .cell.s0{fill:var(--c0)}.vA .cell.s1{fill:var(--c1)}.vA .cell.s2{fill:var(--c2)}
+.vA .home{fill:var(--pc);opacity:.26}.vA .home.r0{opacity:.4}
+.vA .hill{fill:var(--hill);opacity:.5}
+.vA .hillring{fill:none;stroke:#a87400;stroke-width:.07;stroke-dasharray:.16 .1}
+.vA .bar{fill:var(--hedge)}.vA .bar2{fill:var(--hedge2)}
+.vA .sil{fill:var(--pc);stroke:var(--ink);stroke-width:5;stroke-linejoin:round;paint-order:stroke}
+.vA .nub{fill:var(--ink)}
+.vA .lane{stroke:var(--ink);stroke-width:.07;stroke-dasharray:.02 .17;opacity:.75}
+.vA .laneend{fill:var(--ink)}
+.vA .rail{background:#fbf7ec;border-left:1px solid #e2d5b8;padding:28px 24px;display:flex;flex-direction:column;gap:22px;min-height:0}
+.vA h1{font-family:'Fraunces',serif;font-weight:600;font-size:1.7rem;line-height:1.05;margin:0;letter-spacing:-.01em;text-wrap:balance}
+.vA .meta{color:#6b563d;font-size:.9rem;margin-top:6px}
+.vA ol{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px}
+.vA li{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:10px;font-weight:500}
+.vA li .pts{margin-left:auto;font-family:'Fraunces',serif;font-size:1.25rem;font-weight:600}
+.vA li.on{background:#fff;box-shadow:0 1px 0 #e2d5b8,0 6px 14px rgba(74,46,20,.1)}
+.vA li .tag{font-size:.72rem;color:#6b563d;font-weight:500}
+.vA .note{font-size:.82rem;color:#6b563d;line-height:1.45;margin-top:auto}
+.vA .turn{font-family:'Fraunces',serif;font-size:1.15rem;font-weight:600}
+@container (max-width:700px){
+  .vA{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr)}
+  .vA .rail{order:-1;border-left:0;border-bottom:1px solid #e2d5b8;padding:14px 14px 10px;gap:10px}
+  .vA h1{font-size:1.25rem}.vA .note{display:none}
+  .vA ol{flex-direction:row;flex-wrap:wrap;gap:4px}
+  .vA li{padding:5px 9px;gap:6px;font-size:.85rem}.vA li .pts{font-size:1rem;margin-left:2px}.vA li .tag{display:none}
+  .vA .play{padding:10px;align-content:start}
+  .vA .boardwrap{width:min(100%,calc(100cqh - 200px))}
+}
+
+/* ---------- B: Night table. Tokens on a dark table, players seated round it. ---------- */
+.vB{--ink:#eef0ff;--hill:#fff1a6;
+  --p0:#ff5a52;--p1:#5b95ff;--p2:#3ddc84;--p3:#ffc531;--p4:#c98bff;--p5:#2fe0e6;
+  background:radial-gradient(120% 90% at 50% 40%,#1a1c2c 0%,#0e0f16 70%);color:var(--ink);font-family:'Bricolage Grotesque',system-ui,sans-serif}
+.vB .boardwrap{position:absolute;inset:44px 0 70px;display:grid;place-items:center}
+.vB .boardwrap svg{width:min(100cqw,calc(100cqh - 114px));height:min(100cqw,calc(100cqh - 114px))}
+.vB .cell{stroke:none}.vB .cell.s0{fill:#343a5e}.vB .cell.s1{fill:#282c49}.vB .cell.s2{fill:#414873}
+.vB .home{fill:none;stroke:var(--pc);stroke-width:.06;stroke-linejoin:round;opacity:.9}
+.vB .hill{fill:var(--hill);opacity:.14}
+.vB .hillring{fill:none;stroke:var(--hill);stroke-width:.06;stroke-linejoin:round;animation:pulse 2.4s cubic-bezier(.16,1,.3,1) infinite alternate}
+@keyframes pulse{from{opacity:.45}to{opacity:1}}
+.vB .bar{fill:#0b0c12}.vB .bar2{fill:none;stroke:#565b82;stroke-width:.05;stroke-linejoin:round}
+.vB .tok{fill:var(--pc)}.vB .tokrim{fill:none;stroke:rgba(0,0,0,.35);stroke-width:.05}
+.vB .ic{fill:#12131c}
+.vB .nub{fill:var(--pc)}
+.vB .lane{stroke:var(--ink);stroke-width:.06;stroke-dasharray:.14 .14;opacity:.8}
+.vB .laneend{fill:var(--ink)}
+.vB .seat text{font-family:'Bricolage Grotesque',sans-serif;text-anchor:middle;dominant-baseline:central;font-size:.44px;font-weight:600;fill:var(--pc)}
+.vB .seat .pill{fill:var(--pc)}.vB .seat.on text{fill:#12131c}
+.vB .top{position:absolute;inset:0 0 auto;height:44px;display:flex;align-items:center;gap:14px;padding:0 18px;font-size:.92rem}
+.vB .top b{font-weight:700;font-size:1rem}.vB .top span{color:#a9aed3}
+.vB .bot{position:absolute;inset:auto 0 0;height:70px;display:flex;align-items:center;justify-content:center;gap:16px;padding:0 18px}
+.vB .move{background:var(--pc);color:#12131c;font-weight:700;padding:11px 22px;border-radius:999px;font-size:1.05rem;box-shadow:0 8px 24px -8px var(--pc)}
+.vB .clock{font-size:1.4rem;font-weight:700}
+.vB .small{color:#a9aed3;font-size:.85rem}
+
+/* ---------- C: Poster. Letter tiles on flat colour, scores as headlines. ---------- */
+.vC{--ink:#111;--hill:#ffe14d;
+  --p0:#e63946;--p1:#1d4ed8;--p2:#15803d;--p3:#f59e0b;--p4:#7e22ce;--p5:#0e7490;
+  --t0:#fff;--t1:#fff;--t2:#fff;--t3:#111;--t4:#fff;--t5:#fff;
+  background:#fbfaf5;color:var(--ink);font-family:'Archivo',system-ui,sans-serif;display:grid;grid-template-rows:auto minmax(0,1fr) auto}
+.vC .scores{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;border-bottom:3px solid var(--ink)}
+.vC .score{background:var(--pc);color:var(--pt);padding:10px 14px 8px;border-right:3px solid var(--ink);display:flex;align-items:baseline;gap:10px;min-width:0}
+.vC .score:last-child{border-right:0}
+.vC .score .n{font-size:2.6rem;font-weight:900;font-stretch:80%;line-height:.9}
+.vC .score .who{font-weight:700;font-stretch:110%;text-transform:uppercase;font-size:.78rem;letter-spacing:.04em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vC .score.on{outline:4px solid var(--ink);outline-offset:-7px}
+.vC .play{display:grid;place-items:center;min-height:0;padding:14px}
+.vC .boardwrap{width:min(100%,calc(100cqh - 150px));aspect-ratio:1}
+.vC .cell{fill:#fbfaf5;stroke:var(--ink);stroke-width:.035}
+.vC .cell.s1{fill:#ece9dc}.vC .cell.s2{fill:#dcd8c6}
+.vC .home{fill:var(--pc);opacity:.34;stroke:none}.vC .home.r0{opacity:.55}
+.vC .hill{fill:var(--hill);stroke:var(--ink);stroke-width:.09;stroke-linejoin:round}
+.vC .bar{fill:var(--ink)}.vC .bar2{fill:none}
+.vC .hillring{fill:none}
+.vC .tile{fill:var(--pc);stroke:var(--ink);stroke-width:.05;stroke-linejoin:round}
+.vC .pc text{font-family:'Archivo',sans-serif;font-weight:900;font-stretch:90%;font-size:.52px;fill:var(--pt)}
+.vC .nub{fill:var(--ink)}
+.vC .lane{stroke:var(--ink);stroke-width:.09;opacity:.9}
+.vC .laneend{fill:var(--ink)}
+.vC .foot{border-top:3px solid var(--ink);padding:10px 16px;display:flex;gap:18px;align-items:baseline;flex-wrap:wrap;font-weight:600}
+.vC .foot b{font-weight:900;font-stretch:110%;text-transform:uppercase;font-size:1.05rem}
+.vC .foot .r{margin-left:auto}
+@container (max-width:700px){
+  .vC .score{flex-direction:column;gap:2px;padding:8px 8px 6px;align-items:flex-start}
+  .vC .score .you{display:none}.vC .score .n{font-size:1.7rem}.vC .score .who{font-size:.62rem}
+  .vC .play{padding:6px;align-content:start}
+  .vC .foot{font-size:.85rem;gap:8px}.vC .foot .r{margin-left:0}
+}
+
+/* ---------- prototype switcher: not part of any design ---------- */
+.switch{position:fixed;left:50%;bottom:10px;transform:translateX(-50%);z-index:9;display:flex;align-items:center;gap:8px;background:#000;color:#fff;border:1px solid #444;border-radius:999px;padding:6px 10px;font:500 13px/1 system-ui,sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.5);max-width:calc(100vw - 16px);overflow-x:auto;white-space:nowrap}
+.switch button,.switch select{font:inherit;color:#fff;background:#222;border:1px solid #555;border-radius:999px;padding:6px 10px;cursor:pointer}
+.switch button:focus-visible,.switch select:focus-visible{outline:2px solid #ffd54a;outline-offset:1px}
+.switch .lab{min-width:118px;text-align:center;font-weight:700}
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="pc-P" viewBox="0 0 100 100"><path d="M50 14a15 15 0 0 1 9 27c6 8 9 20 9 34h6v11H26V75h6c0-14 3-26 9-34a15 15 0 0 1 9-27z"/></symbol>
+  <symbol id="pc-R" viewBox="0 0 100 100"><path d="M28 14h11v9h7v-9h8v9h7v-9h11v24h-6l3 37h6v11H25V75h6l3-37h-6z"/></symbol>
+  <symbol id="pc-B" viewBox="0 0 100 100"><path d="M50 8a6 6 0 0 1 4 10c10 8 15 18 12 29l-5 8h4v8h-5l4 12h7v11H29V75h7l4-12h-5v-8h4l-5-8c-3-11 2-21 12-29a6 6 0 0 1 4-10zm1 18-7 14 5 3 7-14z" fill-rule="evenodd"/></symbol>
+  <symbol id="pc-N" viewBox="0 0 100 100"><path d="M44 10l8 8c16 4 22 20 20 57h4v11H26V75h6c0-14 8-20 12-30l-12 6-7-9 15-22zm4 20a3.5 3.5 0 1 0 .1 0z" fill-rule="evenodd"/></symbol>
+  <symbol id="pc-Q" viewBox="0 0 100 100"><path d="M50 8a6 6 0 0 1 3 11l6 28 11-22a6 6 0 1 1 6 3l-7 38v9h6v11H25V75h6v-9l-7-38a6 6 0 1 1 6-3l11 22 6-28a6 6 0 0 1 3-11z"/></symbol>
+  <symbol id="pc-K" viewBox="0 0 100 100"><path d="M45 6h10v8h8v9h-8v8c12 2 19 9 19 18 0 6-3 12-7 17v9h7v11H26V75h7v-9c-4-5-7-11-7-17 0-9 7-16 19-18v-8h-8v-9h8z"/></symbol>
+</svg>
+
+<div id="frame" class="frame"><div id="stage" class="stage"></div></div>
+
+<div class="switch" role="group" aria-label="Prototype controls">
+  <button id="prev" aria-label="Previous variant">&larr;</button>
+  <span class="lab" id="lab"></span>
+  <button id="next" aria-label="Next variant">&rarr;</button>
+  <select id="players" aria-label="Players"></select>
+  <select id="seat" aria-label="Viewing as"></select>
+  <select id="frameSel" aria-label="Frame"><option value="fit">Laptop</option><option value="phone">Phone</option></select>
+</div>
+
+<script>
+const NAMES = ['Ada', 'Ben', 'Cleo', 'Dev', 'Esme', 'Finn'];
+const SCORES = [4, 2, 3, 1, 0, 2];
+const VARIANTS = { A: 'Boxwood', B: 'Night table', C: 'Poster' };
+const BOARDS = {
+  2: { kind: 'sq', W: 8, o: 0, seats: [0, 180], sym: [0, 180], bars: [[1, 3], [5, 3]] },
+  4: { kind: 'sq', W: 14, o: 3, seats: [0, 90, 180, 270], sym: [0, 90, 180, 270], bars: [[4, 4], [8, 4]] },
+  3: { kind: 'hex', seats: [0, 120, 240], full: true },
+  5: { kind: 'hex', seats: [0, 60, 120, 180, 240] },
+  6: { kind: 'hex', seats: [0, 60, 120, 180, 240, 300] },
+};
+const rot = (p, deg) => { const a = deg * Math.PI / 180, c = Math.cos(a), s = Math.sin(a); return [p[0] * c - p[1] * s, p[0] * s + p[1] * c]; };
+const K = p => Math.round(p[0] * 100) + ',' + Math.round(p[1] * 100);
+
+function build(n) {
+  const B = BOARDS[n], hex = B.kind === 'hex';
+  const L = hex ? (q, r) => [q + r / 2, r * 0.8660254] : (c, r) => [c - (B.W - 1) / 2, (B.W - 1) / 2 - r];
+  const corners = hex ? Array.from({ length: 6 }, (_, i) => { const a = (-90 + 60 * i) * Math.PI / 180; return [Math.cos(a) * 0.57735, Math.sin(a) * 0.57735]; })
+                      : [[-.5, -.5], [.5, -.5], [.5, .5], [-.5, .5]];
+  const cells = [], by = new Map();
+  const add = (pt, shade) => { const c = { pt, shade, home: null, rank: null, hill: false, bar: false }; cells.push(c); by.set(K(pt), c); };
+  if (hex) { for (let q = -6; q <= 6; q++) for (let r = -6; r <= 6; r++) if (Math.abs(q + r) <= 6) add(L(q, r), ((q - r) % 3 + 3) % 3); }
+  else for (let c = 0; c < B.W; c++) for (let r = 0; r < B.W; r++) { const edge = v => v < 3 || v > 10; if (B.W === 14 && edge(c) && edge(r)) continue; add(L(c, r), (c + r) % 2); }
+  const at = (a, b, deg) => by.get(K(rot(L(a, b), deg)));
+
+  // homes, defined once for the seat at the bottom and turned for the others
+  let home = [];
+  if (!hex) for (let i = 0; i < 8; i++) home.push([B.o + i, 0, 0], [B.o + i, 1, 1]);
+  else if (B.full) { for (let q = -6; q <= 0; q++) home.push([q, 6, 0]); for (let q = -6; q <= 1; q++) home.push([q, 5, 1]); }
+  else { for (let q = -5; q <= -1; q++) home.push([q, 6, 0]); for (let q = -4; q <= -1; q++) home.push([q, 5, 1]); }
+  B.seats.forEach((deg, k) => home.forEach(([a, b, rank]) => { const c = at(a, b, deg); c.home = k; c.rank = rank; }));
+
+  // hill
+  if (hex) cells.forEach(c => { const d = Math.hypot(c.pt[0], c.pt[1]); if (d < (B.full ? .1 : 1.1)) c.hill = true; });
+  else [[B.W / 2 - 1, B.W / 2 - 1], [B.W / 2, B.W / 2 - 1], [B.W / 2 - 1, B.W / 2], [B.W / 2, B.W / 2]].forEach(([a, b]) => at(a, b, 0).hill = true);
+
+  // barriers: a light, symmetric sample
+  const bars = hex ? [[2, 0], [4, -1]] : B.bars, sym = hex ? [0, 60, 120, 180, 240, 300] : B.sym;
+  sym.forEach(deg => bars.forEach(([a, b]) => at(a, b, deg).bar = true));
+
+  // an invented mid-game position
+  let list, lane = null;
+  if (!hex) {
+    const o = B.o, h = B.W / 2;
+    list = [['R', o, 0], ['N', o + 1, 0], ['B', o + 2, 0, { not: 0 }], ['B', h, h - 1, { only: 0 }], ['Q', o + 3, 0], ['K', o + 4, 0], ['B', o + 5, 0], ['R', o + 7, 0], ['N', o + 5, 2],
+      ['P', o, 1], ['P', o + 1, 1], ['P', o + 2, 2], ['P', o + 3, 3], ['P', o + 4, 3], ['P', o + 5, 1], ['P', o + 6, 2], ['P', o + 7, 1]];
+    if (B.W === 14) lane = [[6, 3], [6, 4], [6, 5], [6, 6], [6, 7], [5, 7], [4, 7], [3, 7]];
+  } else if (B.full) {
+    list = [['R', -6, 6], ['N', -5, 6], ['B', -4, 6], ['Q', -3, 6], ['K', -2, 6], ['B', 0, 6], ['N', -1, 4, { not: 0 }], ['N', 0, 0, { only: 0 }],
+      ['P', -6, 5], ['P', -5, 5], ['P', -4, 4], ['P', -3, 3], ['P', -2, 4], ['P', -1, 5], ['P', 0, 5], ['P', 1, 5]];
+    lane = [[-3, 3], [-3, 2], [-3, 1], [-3, 0], [-3, -1], [-3, -2]];
+  } else {
+    list = [['R', -5, 6], ['K', -3, 6], ['Q', -2, 6], ['B', -1, 6], ['N', -2, 4, { not: 0 }], ['N', 0, 0, { only: 0 }],
+      ['P', -4, 4], ['P', -3, 5], ['P', -2, 3], ['P', -1, 5]];
+    lane = [[-2, 3], [-1, 2], [0, 1], [1, 0], [2, -1], [3, -2]];
+  }
+  const pieces = [];
+  B.seats.forEach((deg, k) => list.forEach(([t, a, b, o = {}]) => { if (o.not === k || (o.only !== undefined && o.only !== k)) return; pieces.push({ t, p: k, pt: at(a, b, deg).pt, face: deg }); }));
+  return { n, B, hex, cells, corners, pieces, lane: lane && lane.map(([a, b]) => L(a, b)), E: hex ? 6.75 : B.W / 2 };
+}
+
+const f2 = v => v.toFixed(3);
+function poly(b, c, f) { return b.corners.map(([x, y]) => f2(c.pt[0] + x * f) + ',' + f2(c.pt[1] + y * f)).join(' '); }
+
+function boardSvg(b, view, V) {
+  const th = b.B.seats[view], half = b.E + V.pad;
+  let s = `<svg class="board" viewBox="${-half} ${-half} ${2 * half} ${2 * half}" role="img" aria-label="Board seen from ${NAMES[view]}'s home side"><g transform="rotate(${-th})">`;
+  if (V.under) s += b.cells.map(c => `<polygon class="under" points="${poly(b, c, 1)}"/>`).join('');
+  for (const c of b.cells) {
+    s += `<polygon class="cell s${c.shade}" points="${poly(b, c, V.inset)}"/>`;
+    if (c.home !== null && !c.bar) s += `<polygon class="home r${c.rank}" style="--pc:var(--p${c.home})" points="${poly(b, c, V.homeInset)}"/>`;
+    if (c.hill) s += `<polygon class="hill" points="${poly(b, c, V.inset)}"/><polygon class="hillring" points="${poly(b, c, V.inset * .78)}"/>`;
+    if (c.bar) s += `<polygon class="bar" points="${poly(b, c, V.inset * V.barInset)}"/><polygon class="bar2" points="${poly(b, c, V.inset * .5)}"/>`;
+  }
+  if (b.lane && view === 0) {
+    const e = b.lane[b.lane.length - 1];
+    s += `<polyline class="lane" points="${b.lane.map(p => f2(p[0]) + ',' + f2(p[1])).join(' ')}"/><circle class="laneend" cx="${f2(e[0])}" cy="${f2(e[1])}" r=".13"/>`;
+  }
+  for (const p of b.pieces) {
+    const nub = p.t === 'P' ? `<path class="nub" transform="rotate(${p.face - th})" d="${V.nub}"/>` : '';
+    s += `<g class="pc" style="--pc:var(--p${p.p});--pt:var(--t${p.p})" transform="translate(${f2(p.pt[0])} ${f2(p.pt[1])}) rotate(${th})">${V.piece(p, nub, b)}</g>`;
+  }
+  if (V.seats) b.B.seats.forEach((deg, k) => {
+    const at = rot([0, b.E + .85], deg), w = 1.1 + NAMES[k].length * .24;
+    s += `<g class="seat${k === 0 ? ' on' : ''}" style="--pc:var(--p${k})" transform="translate(${f2(at[0])} ${f2(at[1])}) rotate(${th})">${k === 0 ? `<rect class="pill" x="${-w / 2}" y="-.36" width="${w}" height=".72" rx=".36"/>` : ''}<text>${NAMES[k]} ${SCORES[k]}</text></g>`;
+  });
+  return s + '</g></svg>';
+}
+
+const use = (t, cls, size) => `<use href="#pc-${t}" class="${cls}" x="${-size / 2}" y="${-size / 2}" width="${size}" height="${size}"/>`;
+const LOOK = {
+  A: { pad: .45, inset: 1, homeInset: 1, barInset: .84, under: true, nub: 'M-.13 -.37 L0 -.5 L.13 -.37Z',
+       piece: (p, nub) => nub + use(p.t, 'sil', .86) },
+  B: { pad: 1.35, inset: .9, homeInset: .84, barInset: 1, seats: true, nub: 'M-.14 -.36 L0 -.53 L.14 -.36Z',
+       piece: (p, nub) => nub + `<circle class="tok" r=".39"/><circle class="tokrim" r=".365"/>` + use(p.t, 'ic', .58) },
+  C: { pad: .3, inset: 1, homeInset: 1, barInset: 1, nub: 'M-.16 -.34 L0 -.52 L.16 -.34Z',
+       piece: (p, nub, b) => nub + (b.hex ? `<circle class="tile" r=".4"/>` : `<rect class="tile" x="-.38" y="-.38" width=".76" height=".76" rx=".1"/>`) + `<text>${p.t}</text>` },
+};
+
+const MODE = 'King of the Hill', ROUND = 'Round 7 of 25';
+const turn = view => view === 0 ? 'Your move' : NAMES[0] + ' to move';
+const SHELL = {
+  A: (b, view, svg) => `<div class="play"><div class="boardwrap">${svg}</div></div>
+    <aside class="rail"><div><h1>${MODE}</h1><div class="meta">${ROUND} &middot; ${b.n} players</div></div>
+    <div class="turn">${turn(view)}</div>
+    <ol>${b.B.seats.map((_, k) => `<li class="${k === 0 ? 'on' : ''}" style="--pc:var(--p${k})"><span class="sw"></span>${NAMES[k]}${k === view ? ' <span class="tag">you</span>' : ''}<span class="pts num">${SCORES[k]}</span></li>`).join('')}</ol>
+    <p class="note">${b.lane && view === 0 ? 'The dotted line is your pawn\u2019s lane. Only you can see it.' : 'Your home side is always nearest you.'}</p></aside>`,
+  B: (b, view, svg) => `<div class="top"><b>${MODE}</b><span>${ROUND}</span></div>
+    <div class="boardwrap">${svg}</div>
+    <div class="bot" style="--pc:var(--p0)"><span class="move">${turn(view)}</span><span class="clock num">0:24</span><span class="small">You are ${NAMES[view]}</span></div>`,
+  C: (b, view, svg) => `<div class="scores">${b.B.seats.map((_, k) => `<div class="score${k === 0 ? ' on' : ''}" style="--pc:var(--p${k});--pt:var(--t${k})"><span class="n num">${SCORES[k]}</span><span class="who">${NAMES[k]}${k === view ? '<span class="you"> (you)</span>' : ''}</span></div>`).join('')}</div>
+    <div class="play"><div class="boardwrap">${svg}</div></div>
+    <div class="foot"><b>${turn(view)}</b><span>${MODE}</span><span class="r num">${ROUND}</span></div>`,
+};
+
+const q = new URLSearchParams(location.search);
+const S = { variant: VARIANTS[q.get('variant')] ? q.get('variant') : 'A', players: BOARDS[q.get('players')] ? +q.get('players') : 4, seat: +q.get('seat') || 0, frame: q.get('frame') === 'phone' ? 'phone' : 'fit' };
+const $ = id => document.getElementById(id);
+$('players').innerHTML = [2, 3, 4, 5, 6].map(n => `<option value="${n}">${n} players</option>`).join('');
+
+function render() {
+  const b = build(S.players);
+  if (S.seat >= b.B.seats.length) S.seat = 0;
+  $('seat').innerHTML = b.B.seats.map((_, k) => `<option value="${k}">as ${NAMES[k]}</option>`).join('');
+  $('players').value = S.players; $('seat').value = S.seat; $('frameSel').value = S.frame;
+  $('lab').textContent = `${S.variant} (${VARIANTS[S.variant]})`;
+  $('frame').className = 'frame' + (S.frame === 'phone' ? ' phone' : '');
+  $('stage').innerHTML = `<div class="root v${S.variant}">${SHELL[S.variant](b, S.seat, boardSvg(b, S.seat, LOOK[S.variant]))}</div>`;
+  history.replaceState(null, '', '?' + new URLSearchParams(S));
+}
+function cycle(d) { const ks = Object.keys(VARIANTS); S.variant = ks[(ks.indexOf(S.variant) + d + ks.length) % ks.length]; render(); }
+$('prev').onclick = () => cycle(-1); $('next').onclick = () => cycle(1);
+$('players').onchange = e => { S.players = +e.target.value; render(); };
+$('seat').onchange = e => { S.seat = +e.target.value; render(); };
+$('frameSel').onchange = e => { S.frame = e.target.value; render(); };
+addEventListener('keydown', e => { if (/INPUT|TEXTAREA|SELECT/.test(e.target.tagName) || e.target.isContentEditable) return; if (e.key === 'ArrowLeft') cycle(-1); if (e.key === 'ArrowRight') cycle(1); });
+render();
+</script>
+</body>
+</html>
