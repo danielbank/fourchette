@@ -2,7 +2,7 @@
 import type { Board, Seat } from './board.ts';
 import { createBoard } from './boards.ts';
 import { RuleError } from './errors.ts';
-import { movesFrom, type Move, type PieceType } from './movement.ts';
+import { movesFrom, type Move, type Piece, type PieceType } from './movement.ts';
 import { pick, shuffle } from './rng.ts';
 import { COSTS } from './types.ts';
 import type { Game, GameState, PlayerId, Standing } from './types.ts';
@@ -84,22 +84,58 @@ export function legalMoves(g: GameState): Move[] {
   return moves;
 }
 
-export function move(g: GameState, actor: PlayerId, from: string, to: string): void {
+export type MoveChoice = Pick<Move, 'from' | 'to' | 'target' | 'promote'>;
+
+/**
+ * The legal move a Player means. A pawn's first move must name its Target, and a promotion
+ * the piece, unless there is only one to choose from.
+ */
+function chosenMove(g: GameState, choice: MoveChoice): Move {
+  let options = legalMoves(g).filter((m) => m.from === choice.from && m.to === choice.to);
+  if (options.length === 0) throw new RuleError('That move is not legal');
+  for (const key of ['target', 'promote'] as const) {
+    if (choice[key] !== undefined) {
+      options = options.filter((m) => m[key] === choice[key]);
+    } else if (new Set(options.map((m) => m[key])).size > 1) {
+      throw new RuleError(
+        key === 'target'
+          ? 'Choose a Target for the pawn'
+          : 'Choose a piece for the pawn to promote to',
+      );
+    }
+  }
+  const chosen = options[0];
+  if (!chosen) throw new RuleError('That move is not legal');
+  return chosen;
+}
+
+export function move(g: GameState, actor: PlayerId, choice: MoveChoice): void {
   const { game } = g;
   if (g.phase !== 'play' || !game) throw new RuleError('There is no game being played');
   if (game.seats[game.turn] !== actor) throw new RuleError('It is not your turn');
-  const chosen = legalMoves(g).find((m) => m.from === from && m.to === to);
-  if (!chosen) throw new RuleError('That move is not legal');
+  const chosen = chosenMove(g, choice);
+  const { from, to } = chosen;
 
   const piece = game.pieces[from]!;
   const taken = game.pieces[to];
   // Body Count: a capture scores the captured piece's cost.
   if (taken) game.scores[game.turn]! += COSTS[taken.type];
   delete game.pieces[from];
-  game.pieces[to] = piece.type === 'pawn' ? { ...piece, moved: true } : piece;
+  game.pieces[to] = moved(boardOf(g), piece, chosen);
   game.lastMove = { from, to };
   eliminateEmptyHanded(game);
   endTurn(g, game);
+}
+
+/** The piece as it stands after its move: steered, turned or promoted as the move says. */
+function moved(board: Board, piece: Piece, chosen: Move): Piece {
+  if (piece.type !== 'pawn') return piece;
+  if (chosen.promote) return { type: chosen.promote, owner: piece.owner };
+  const target = piece.target ?? chosen.target!;
+  const lane = { owner: piece.owner, target, turned: piece.turned ?? false };
+  const pawn: Piece = { type: 'pawn', owner: piece.owner, target };
+  if (board.laneAt(chosen.to, lane).turned) pawn.turned = true;
+  return pawn;
 }
 
 /** Outside Classic Chess, a Player with no pieces left is Eliminated. */

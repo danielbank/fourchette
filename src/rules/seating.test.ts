@@ -93,10 +93,12 @@ describe('Turn order', () => {
     expect(rounds).toEqual([1, 1, 1, 1, 2, 2, 2, 2, 3]);
   });
 
-  it('a four-player pawn marches straight at the Player opposite, whichever side it starts on', () => {
+  it('a four-player pawn steered at the Player opposite marches straight, whichever side it starts on', () => {
     const g = position(4, { [sq(1, 6)]: ['pawn', 1], [sq(6, 6)]: ['king', 0] }, { turn: 1 });
+    // Seat 1 sits on the left; the Player opposite is seat 3.
     expect(
       legalMoves(g)
+        .filter((m) => m.target === 3)
         .map((m) => m.to)
         .sort(),
     ).toEqual([sq(2, 6), sq(3, 6)]);
@@ -107,7 +109,7 @@ describe('Turn order', () => {
     );
     expect(
       legalMoves(diag)
-        .filter((m) => m.capture)
+        .filter((m) => m.capture && m.target === 1)
         .map((m) => m.to)
         .sort(),
     ).toEqual([sq(11, 5), sq(11, 7)]);
@@ -211,7 +213,11 @@ describe('Elimination', () => {
   it('with four Players the game goes on until one is left', () => {
     let g = position(
       4,
-      { [sq(6, 5)]: ['rook', 0], [sq(6, 8)]: ['pawn', 1], [sq(9, 8)]: ['pawn', 2] },
+      {
+        [sq(6, 5)]: ['rook', 0],
+        [sq(6, 8)]: ['pawn', 1],
+        [sq(9, 8)]: { type: 'pawn', owner: 2, target: 0 },
+      },
       { round: 2, eliminated: [false, false, false, true] },
     );
     g = act(g, moveBy(0, sq(6, 5), sq(6, 8)));

@@ -78,7 +78,8 @@ export type Action =
   | { type: 'join'; name: string; colour: Colour }
   /** The host starts the game. */
   | { type: 'start' }
-  | { type: 'move'; from: CellId; to: CellId }
+  /** A pawn's first move names its Target; a move onto the Target's Back Row names the promotion. */
+  | { type: 'move'; from: CellId; to: CellId; target?: Seat; promote?: PieceType }
   /** The host takes the table back to the lobby after a game. */
   | { type: 'toLobby' };
 
@@ -99,7 +100,15 @@ export interface PlayerView {
   game: GameView | null;
 }
 
-export interface GameView extends Game {
+/** A piece as a device is shown it. */
+export interface PieceView extends Piece {
+  /** A pawn's Facing, in degrees clockwise from seat 0's straight ahead. Public. */
+  facing?: number;
+}
+
+export interface GameView extends Omit<Game, 'pieces'> {
+  /** Other Players' pawns come without their Target until the game has ended. */
+  pieces: Record<CellId, PieceView>;
   /** The viewer's seat, or null for a device that is only watching. */
   yourSeat: Seat | null;
   /** The viewer's legal moves, when it is their turn. */

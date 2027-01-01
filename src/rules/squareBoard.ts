@@ -62,8 +62,50 @@ function squareBoard(players: number, width: number, corner: number, sides: 2 | 
     }
     homes.push(mine);
   }
-  /** The rook heading that is straight ahead for a seat. */
-  const forward = (seat: Seat) => seat * (4 / sides);
+  const quarters = (seat: Seat) => seat * (4 / sides);
+  /** The same turn undone: a cell of the board as the given seat sees it from the bottom. */
+  const local = (col: number, row: number, seat: Seat) => turned(col, row, (sides - seat) % sides);
+
+  /** How a pawn stands on a cell, in its owner's own frame: where it is and which way it heads. */
+  type Heading = 'up' | 'left' | 'right';
+  const STEP: Record<Heading, [number, number]> = { up: [0, 1], left: [-1, 0], right: [1, 0] };
+  const ANGLE: Record<Heading, number> = { up: 0, left: 270, right: 90 };
+  const CAPTURES: Record<Heading, [number, number][]> = {
+    up: [
+      [-1, 1],
+      [1, 1],
+    ],
+    left: [
+      [-1, 1],
+      [-1, -1],
+    ],
+    right: [
+      [1, 1],
+      [1, -1],
+    ],
+  };
+  /**
+   * To the Player opposite a pawn goes straight up its file. To a neighbour it goes up, then
+   * makes one quarter-turn: on column c at row `width − 1 − c` for the left, row c for the right.
+   */
+  const heading = (col: number, row: number, lane: Lane): Heading => {
+    const side = (((lane.target - lane.owner) % players) + players) % players;
+    const toward: Heading = side === players / 2 ? 'up' : side < players / 2 ? 'left' : 'right';
+    if (toward === 'up') return 'up';
+    const turnRow = toward === 'left' ? width - 1 - col : col;
+    return lane.turned || row >= turnRow ? toward : 'up';
+  };
+  const pawn = (from: CellId, lane: Lane) => {
+    const here = at.get(from);
+    if (!here) return null;
+    const [col, row] = local(here.col, here.row, lane.owner);
+    const facing = heading(col, row, lane);
+    const cellAt = ([dc, dr]: [number, number]): CellId | null => {
+      const [c, r] = turned(col + dc, row + dr, lane.owner);
+      return exists(c, r) ? squareId(c, r) : null;
+    };
+    return { facing, cellAt };
+  };
 
   const cells: Cell[] = [];
   const at = new Map<CellId, { cell: Cell; col: number; row: number }>();
@@ -108,13 +150,24 @@ function squareBoard(players: number, width: number, corner: number, sides: 2 | 
     rookStep: (from, heading) => offset(from, ROOK[heading]),
     bishopStep: (from, heading) => offset(from, BISHOP[heading]),
     knightCells: (from) => KNIGHT.map((d) => offset(from, d)).filter((id) => id !== null),
-    // Until pawns are steered, the one Lane runs straight up the file to the Player opposite.
-    lanes: (owner) => [{ owner, target: (owner + players / 2) % players }],
-    pawnStep: (from, lane) => offset(from, ROOK[forward(lane.owner)]),
-    pawnCaptures: (from, lane: Lane) =>
-      [BISHOP[(forward(lane.owner) + 3) % 4], BISHOP[forward(lane.owner)]]
-        .map((d) => offset(from, d))
-        .filter((id) => id !== null),
+    lanes: (owner) =>
+      Array.from({ length: players }, (_, target) => ({ owner, target })).filter(
+        (lane) => lane.target !== owner,
+      ),
+    laneAt: (cell, lane) => {
+      const facing = pawn(cell, lane)?.facing ?? 'up';
+      return facing === 'up' ? lane : { ...lane, turned: true };
+    },
+    pawnStep: (from, lane) => {
+      const p = pawn(from, lane);
+      return p ? p.cellAt(STEP[p.facing]) : null;
+    },
+    pawnCaptures: (from, lane) => {
+      const p = pawn(from, lane);
+      return p ? CAPTURES[p.facing].map(p.cellAt).filter((id) => id !== null) : [];
+    },
+    pawnFacing: (cell, lane) =>
+      (ANGLE[pawn(cell, lane)?.facing ?? 'up'] + quarters(lane.owner) * 90) % 360,
   };
 }
 

@@ -1,3 +1,8 @@
+.wrap {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
 .board {
   display: block;
   width: 100%;
@@ -72,4 +77,115 @@
 .active:focus-visible .cell {
   stroke: var(--ink);
   stroke-width: 0.1;
+}
+
+.nub {
+  fill: var(--ink);
+}
+/* A steered pawn's Lane, shown to its owner only. */
+.lane {
+  pointer-events: none;
+  opacity: 0.4;
+}
+.lane polyline {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 0.07;
+  stroke-dasharray: 0.02 0.17;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.lane circle {
+  fill: var(--ink);
+}
+.laneOn {
+  opacity: 0.9;
+}
+/* The Lane picker: one line per Target, in that Player's colour. */
+.choice {
+  cursor: pointer;
+  outline: none;
+}
+.choiceHit {
+  fill: none;
+  stroke: transparent;
+  stroke-width: 0.7;
+  stroke-linejoin: round;
+}
+.choiceLine {
+  fill: none;
+  stroke: var(--pc);
+  stroke-width: 0.13;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.85;
+  pointer-events: none;
+}
+.choiceEnd {
+  fill: var(--pc);
+  stroke: var(--ink);
+  stroke-width: 0.06;
+}
+/* Once a Lane is picked its cells must be tappable, so only the ends still switch Lane. */
+.picked .choiceHit {
+  pointer-events: none;
+}
+.choiceOn .choiceLine {
+  stroke-width: 0.2;
+  opacity: 1;
+}
+.choiceOn .choiceEnd,
+.choice:focus-visible .choiceEnd {
+  stroke-width: 0.12;
+}
+.hint {
+  position: absolute;
+  left: 50%;
+  top: 6px;
+  transform: translateX(-50%);
+  margin: 0;
+  background: var(--ink);
+  color: var(--paper);
+  font-size: 0.85rem;
+  font-weight: 600;
+  padding: 6px 12px;
+  border-radius: 999px;
+  max-width: 94%;
+  text-align: center;
+  pointer-events: none;
+}
+.promote {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  box-shadow: 0 10px 30px rgba(74, 46, 20, 0.35);
+  padding: 12px 14px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+}
+.promote button {
+  width: 54px;
+  height: 54px;
+  padding: 4px;
+  border: 1.5px solid var(--line);
+  border-radius: 10px;
+  background: #fff;
+  cursor: pointer;
+}
+.promote button:hover,
+.promote button:focus-visible {
+  border-color: var(--ink);
+  outline: none;
+  box-shadow: 0 0 0 2px var(--ink);
+}
+.promote svg {
+  width: 100%;
+  height: 100%;
+  display: block;
 }

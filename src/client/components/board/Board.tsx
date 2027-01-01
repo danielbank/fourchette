@@ -1,22 +1,30 @@
-import { useState } from 'react';
+import { useState, type KeyboardEvent } from 'react';
+import { laneOf, lanePath } from '../../../rules/index.ts';
 import type {
   Board as BoardShape,
   Cell,
   CellId,
   Colour,
   Move,
-  Piece,
+  PieceView,
+  Seat,
 } from '../../../rules/index.ts';
 import { PieceShape } from './PieceShapes.tsx';
+import { selection } from './selection.ts';
 import css from './Board.module.css';
+
+interface SeatLook {
+  name: string;
+  colour: Colour;
+}
 
 interface Props {
   board: BoardShape;
-  pieces: Record<CellId, Piece>;
-  /** The colour of the Player at each seat. */
-  colours: Colour[];
-  /** The seat whose Home Side is drawn nearest the viewer. */
-  viewFrom: number;
+  pieces: Record<CellId, PieceView>;
+  /** The Player at each seat. */
+  seats: SeatLook[];
+  /** The seat whose Home Side is drawn nearest the viewer, and whose Lanes are shown. */
+  viewFrom: Seat;
   /** The viewer's legal moves; empty when it is not their turn. */
   moves: Move[];
   lastMove: { from: CellId; to: CellId } | null;
@@ -24,96 +32,270 @@ interface Props {
 }
 
 const PAD = 0.45;
+/** The Facing arrow: a small wedge at the edge of the cell the pawn points at. */
+const NUB = 'M-.13 -.37 L0 -.5 L.13 -.37Z';
 
-export function Board({ board, pieces, colours, viewFrom, moves, lastMove, onMove }: Props) {
+const colourOf = (seat: SeatLook | undefined) => ({ '--pc': `var(--${seat?.colour})` }) as never;
+
+/** Enter and Space press a drawn control, as they would a button. */
+const onPress = (press: () => void) => (e: KeyboardEvent) => {
+  if (e.key !== 'Enter' && e.key !== ' ') return;
+  e.preventDefault();
+  press();
+};
+
+const cellPoints = (board: BoardShape, c: Cell) =>
+  board.cellCorners.map(([dx, dy]) => `${c.x + dx},${c.y + dy}`).join(' ');
+
+const pathPoints = (board: BoardShape, path: CellId[]) =>
+  path
+    .map((id) => board.cell(id))
+    .map((c) => `${c?.x},${c?.y}`)
+    .join(' ');
+
+export function Board({ board, pieces, seats, viewFrom, moves, lastMove, onMove }: Props) {
   const [picked, setPicked] = useState<CellId | null>(null);
-  // A selection only lasts while that piece can still move.
-  const selected = picked !== null && moves.some((m) => m.from === picked) ? picked : null;
-  const reach = new Map(moves.filter((m) => m.from === selected).map((m) => [m.to, m]));
-  const movable = new Set(moves.map((m) => m.from));
+  const [steer, setSteer] = useState<Seat | null>(null);
+  const [promoting, setPromoting] = useState<CellId | null>(null);
+  const { selected, targets, steering, lane, reach, movable } = selection(moves, picked, steer);
+  const promotions = (promoting !== null && reach.get(promoting)) || [];
 
   const turn = board.seatAngle(viewFrom);
   const half =
     Math.max(...board.cells.map((c) => Math.max(Math.abs(c.x), Math.abs(c.y)))) + 0.5 + PAD;
-  const points = (c: Cell) =>
-    board.cellCorners.map(([dx, dy]) => `${c.x + dx},${c.y + dy}`).join(' ');
 
+  function pick(cell: CellId | null) {
+    setPicked(cell);
+    setSteer(null);
+    setPromoting(null);
+  }
+  function play(move: Move) {
+    pick(null);
+    onMove(move);
+  }
   function tap(id: CellId) {
-    const move = reach.get(id);
-    if (move) {
-      setPicked(null);
-      onMove(move);
-    } else {
-      setPicked(movable.has(id) && id !== selected ? id : null);
-    }
+    const options = reach.get(id);
+    if (options?.length === 1 && options[0]) play(options[0]);
+    else if (options) setPromoting(id);
+    else pick(movable.has(id) && id !== selected ? id : null);
   }
 
   return (
-    <svg
-      className={css.board}
-      viewBox={`${-half} ${-half} ${2 * half} ${2 * half}`}
-      role="group"
-      aria-label="The board, your Home Side nearest you"
-    >
-      <g transform={`rotate(${-turn})`}>
-        {board.cells.map((c) => (
-          <polygon key={c.id} className={css.under} points={points(c)} />
-        ))}
-        {board.cells.map((c) => {
-          const piece = pieces[c.id];
-          const move = reach.get(c.id);
-          const active = movable.has(c.id) || move !== undefined;
-          const label = `${piece ? `${piece.type} on ` : ''}${c.id}${move ? ', move here' : ''}`;
-          return (
-            <g
+    <div className={css.wrap}>
+      <svg
+        className={css.board}
+        viewBox={`${-half} ${-half} ${2 * half} ${2 * half}`}
+        role="group"
+        aria-label="The board, your Home Side nearest you"
+      >
+        <g transform={`rotate(${-turn})`}>
+          {board.cells.map((c) => (
+            <polygon key={c.id} className={css.under} points={cellPoints(board, c)} />
+          ))}
+          {board.cells.map((c) => (
+            <CellView
               key={c.id}
-              data-cell={c.id}
-              className={active ? css.active : undefined}
-              role={active ? 'button' : undefined}
-              tabIndex={active ? 0 : undefined}
-              aria-label={active ? label : undefined}
-              aria-pressed={active && !move ? c.id === selected : undefined}
-              onClick={() => tap(c.id)}
-              onKeyDown={(e) => {
-                if (active && (e.key === 'Enter' || e.key === ' ')) {
-                  e.preventDefault();
-                  tap(c.id);
-                }
-              }}
+              board={board}
+              cell={c}
+              piece={pieces[c.id]}
+              seats={seats}
+              turn={turn}
+              selected={c.id === selected}
+              last={lastMove !== null && (c.id === lastMove.from || c.id === lastMove.to)}
+              target={reach.has(c.id)}
+              active={movable.has(c.id) || reach.has(c.id)}
+              onTap={() => tap(c.id)}
+            />
+          ))}
+          <OwnLanes board={board} pieces={pieces} viewFrom={viewFrom} selected={selected} />
+          {steering && selected !== null ? (
+            <LaneChoices
+              board={board}
+              from={selected}
+              owner={viewFrom}
+              targets={targets}
+              lane={lane}
+              seats={seats}
+              onSteer={setSteer}
+            />
+          ) : null}
+          {[...reach].map(([id, options]) => (
+            <circle
+              key={id}
+              className={options[0]?.capture ? css.capture : css.step}
+              cx={board.cell(id)?.x}
+              cy={board.cell(id)?.y}
+              r={options[0]?.capture ? 0.43 : 0.15}
+            />
+          ))}
+        </g>
+      </svg>
+
+      {steering && lane === null ? (
+        <p className={css.hint} role="status">
+          Tap a lane: where is this pawn headed? It cannot be changed.
+        </p>
+      ) : null}
+
+      {promotions.length > 0 ? (
+        <div className={css.promote} role="group" aria-label="Promote the pawn">
+          <span>Promote to</span>
+          {promotions.map((m) => (
+            <button
+              key={m.promote}
+              onClick={() => play(m)}
+              aria-label={m.promote}
+              style={colourOf(seats[viewFrom])}
             >
-              <polygon className={`${css.cell} ${css[`s${c.shade}`]}`} points={points(c)} />
-              {c.home !== null ? (
-                <polygon
-                  className={`${css.home} ${c.backRow ? css.backRow : ''}`}
-                  style={{ fill: `var(--${colours[c.home]})` }}
-                  points={points(c)}
-                />
-              ) : null}
-              {lastMove && (c.id === lastMove.from || c.id === lastMove.to) ? (
-                <polygon className={css.last} points={points(c)} />
-              ) : null}
-              {c.id === selected ? <polygon className={css.selected} points={points(c)} /> : null}
-              {piece ? (
-                <g
-                  className={css.piece}
-                  style={{ '--pc': `var(--${colours[piece.owner]})` } as never}
-                  transform={`translate(${c.x} ${c.y}) rotate(${turn})`}
-                >
-                  <PieceShape type={piece.type} />
-                </g>
-              ) : null}
-              {move ? (
-                <circle
-                  className={move.capture ? css.capture : css.step}
-                  cx={c.x}
-                  cy={c.y}
-                  r={move.capture ? 0.43 : 0.15}
-                />
-              ) : null}
-            </g>
-          );
-        })}
-      </g>
-    </svg>
+              <svg viewBox="-0.5 -0.5 1 1" className={css.piece} aria-hidden="true">
+                {m.promote ? <PieceShape type={m.promote} /> : null}
+              </svg>
+            </button>
+          ))}
+        </div>
+      ) : null}
+    </div>
   );
+}
+
+interface CellProps {
+  board: BoardShape;
+  cell: Cell;
+  piece: PieceView | undefined;
+  seats: SeatLook[];
+  /** How far the whole board is turned for the viewer, so the piece can be stood back upright. */
+  turn: number;
+  selected: boolean;
+  last: boolean;
+  /** Whether the selected piece may move here. */
+  target: boolean;
+  /** Whether a tap here does anything. */
+  active: boolean;
+  onTap(): void;
+}
+
+function CellView(props: CellProps) {
+  const { board, cell: c, piece, seats, turn, selected, last, target, active, onTap } = props;
+  const points = cellPoints(board, c);
+  const button = active
+    ? {
+        className: css.active,
+        role: 'button',
+        tabIndex: 0,
+        'aria-label': `${piece ? `${piece.type} on ` : ''}${c.id}${target ? ', move here' : ''}`,
+        'aria-pressed': target ? undefined : selected,
+        onKeyDown: onPress(onTap),
+      }
+    : {};
+  return (
+    <g data-cell={c.id} onClick={onTap} {...button}>
+      <polygon className={`${css.cell} ${css[`s${c.shade}`]}`} points={points} />
+      {c.home !== null ? (
+        <polygon
+          className={`${css.home} ${c.backRow ? css.backRow : ''}`}
+          style={{ fill: `var(--${seats[c.home]?.colour})` }}
+          points={points}
+        />
+      ) : null}
+      {last ? <polygon className={css.last} points={points} /> : null}
+      {selected ? <polygon className={css.selected} points={points} /> : null}
+      {piece ? (
+        <PieceOnCell board={board} cell={c} piece={piece} seats={seats} turn={turn} />
+      ) : null}
+    </g>
+  );
+}
+
+function PieceOnCell({
+  board,
+  cell,
+  piece,
+  seats,
+  turn,
+}: Pick<CellProps, 'board' | 'cell' | 'seats' | 'turn'> & { piece: PieceView }) {
+  // The arrow is drawn only on a pawn that has turned.
+  const turned = piece.facing !== undefined && piece.facing !== board.seatAngle(piece.owner);
+  return (
+    <g
+      className={css.piece}
+      style={colourOf(seats[piece.owner])}
+      transform={`translate(${cell.x} ${cell.y}) rotate(${turn})`}
+    >
+      {turned ? (
+        <path
+          className={css.nub}
+          data-testid="facing"
+          transform={`rotate(${(piece.facing ?? 0) - turn})`}
+          d={NUB}
+        />
+      ) : null}
+      <PieceShape type={piece.type} />
+    </g>
+  );
+}
+
+/** The viewer's own steered pawns show their Lane as a dotted line. Nobody else is sent a Target. */
+function OwnLanes({
+  board,
+  pieces,
+  viewFrom,
+  selected,
+}: Pick<Props, 'board' | 'pieces' | 'viewFrom'> & { selected: CellId | null }) {
+  return Object.entries(pieces).map(([cell, piece]) => {
+    const own = piece.owner === viewFrom ? laneOf(piece) : undefined;
+    if (!own) return null;
+    const path = lanePath(board, cell, own);
+    const end = board.cell(path.at(-1) ?? cell);
+    return (
+      <g
+        key={cell}
+        className={`${css.lane} ${cell === selected ? css.laneOn : ''}`}
+        data-testid="lane"
+      >
+        <polyline points={pathPoints(board, path)} />
+        <circle cx={end?.x} cy={end?.y} r={0.13} />
+      </g>
+    );
+  });
+}
+
+interface ChoicesProps {
+  board: BoardShape;
+  from: CellId;
+  owner: Seat;
+  targets: Seat[];
+  lane: Seat | null;
+  seats: SeatLook[];
+  onSteer(target: Seat): void;
+}
+
+/** The Lane picker: each Lane open to the pawn, drawn in its Target's colour, to be tapped. */
+function LaneChoices({ board, from, owner, targets, lane, seats, onSteer }: ChoicesProps) {
+  return targets.map((target) => {
+    const path = lanePath(board, from, { owner, target });
+    const end = board.cell(path.at(-1) ?? from);
+    return (
+      <g
+        key={target}
+        className={[
+          css.choice,
+          lane === target ? css.choiceOn : '',
+          lane === null ? '' : css.picked,
+        ].join(' ')}
+        style={colourOf(seats[target])}
+        role="button"
+        tabIndex={0}
+        aria-label={`Steer this pawn at ${seats[target]?.name}`}
+        aria-pressed={lane === target}
+        data-testid="lane-choice"
+        data-target={target}
+        onClick={() => onSteer(target)}
+        onKeyDown={onPress(() => onSteer(target))}
+      >
+        <polyline className={css.choiceHit} points={pathPoints(board, path)} />
+        <polyline className={css.choiceLine} points={pathPoints(board, path)} />
+        <circle className={css.choiceEnd} cx={end?.x} cy={end?.y} r={0.34} />
+      </g>
+    );
+  });
 }
