@@ -50,3 +50,6 @@ export const connectionStore = {
 export function send(action: Action): Promise<{ ok: boolean; error?: string }> {
   return new Promise((resolve) => socket.emit('action', action, resolve));
 }
+
+// In development, the console can act for this tab: `fourchette.send({ type: 'start' })`.
+if (import.meta.env.DEV) Object.assign(window, { fourchette: { send, store: connectionStore } });

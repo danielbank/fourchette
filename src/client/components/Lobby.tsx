@@ -40,7 +40,7 @@ export function Lobby({ view, server }: { view: PlayerView; server: ServerInfo |
         )}
       </section>
 
-      {joined ? null : <JoinForm view={view} />}
+      {joined ? <StartCard view={view} /> : <JoinForm view={view} />}
 
       <section className={css.card} aria-labelledby="share-title">
         <h2 id="share-title">Bring a friend</h2>
@@ -59,6 +59,38 @@ export function Lobby({ view, server }: { view: PlayerView; server: ServerInfo |
         </div>
       </section>
     </main>
+  );
+}
+
+function StartCard({ view }: { view: PlayerView }) {
+  const [error, setError] = useState<string | null>(null);
+  const host = view.you === view.hostId;
+  async function start() {
+    const res = await send({ type: 'start' });
+    setError(res.ok ? null : (res.error ?? 'Could not start'));
+  }
+  return (
+    <section className={css.card} aria-labelledby="game-title">
+      <h2 id="game-title">Body Count</h2>
+      <p className={css.dim}>
+        {view.settings.roundLimit} rounds. A capture scores the price of the piece taken.
+      </p>
+      {host ? (
+        <>
+          <button className={css.primary} disabled={view.startBlocked !== null} onClick={start}>
+            Start the game
+          </button>
+          {view.startBlocked ? <p className={css.dim}>{view.startBlocked}</p> : null}
+          {error ? (
+            <p className={css.error} role="alert">
+              {error}
+            </p>
+          ) : null}
+        </>
+      ) : (
+        <p className={css.dim}>Waiting for the host to start.</p>
+      )}
+    </section>
   );
 }
 
