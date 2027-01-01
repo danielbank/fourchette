@@ -1,0 +1,53 @@
+/* Design tokens: the Boxwood look. */
+:root {
+  --cell-0: #f4ead2;
+  --cell-1: #e0c79a;
+  --cell-2: #cfae77;
+  --ink: #2a1f14;
+  --ink-dim: #6b563d;
+  --paper: #f6efe0;
+  --panel: #fbf7ec;
+  --line: #e2d5b8;
+  --frame: #6f4626;
+  --hill: #f0b90b;
+  --hedge: #2f5b3a;
+  --hedge-2: #4f8a58;
+  --danger: #a3271b;
+  --red: #cf3b2b;
+  --blue: #2b5fc7;
+  --green: #2a8a55;
+  --orange: #e8801a;
+  --purple: #8a3fb0;
+  --teal: #0e8f9c;
+  --serif: 'Fraunces', Georgia, serif;
+  --sans: 'Instrument Sans', system-ui, sans-serif;
+}
+* {
+  box-sizing: border-box;
+}
+html,
+body,
+#root {
+  margin: 0;
+  min-height: 100%;
+}
+body {
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--sans);
+  -webkit-font-smoothing: antialiased;
+}
+button,
+input {
+  font: inherit;
+  color: inherit;
+}
+h1,
+h2 {
+  font-family: var(--serif);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.05;
+  margin: 0;
+  text-wrap: balance;
+}
