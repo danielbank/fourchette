@@ -42,8 +42,8 @@ describe('Seating', () => {
         );
       }
       g = deployed(g);
-      // One Round of quiet knight moves ends the game.
-      for (let turn = 0; turn < 2; turn++) {
+      // Quiet knight moves: level at the Round limit, then level through Sudden Death.
+      while (g.phase === 'play') {
         const m = legalMoves(g).find((x) => g.game!.pieces[x.from]?.type === 'knight')!;
         g = act(g, [g.game!.seats[g.game!.turn]!, { type: 'move', from: m.from, to: m.to }]);
       }

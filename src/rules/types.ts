@@ -18,14 +18,21 @@ export interface Player {
 
 export type Phase = 'lobby' | 'draft' | 'deploy' | 'play' | 'ended';
 
+/** The Modes that can be played. */
+export type ModeId = 'bodyCount';
+
 export interface Settings {
+  mode: ModeId;
   /** The game ends after the last Player's turn of this Round. */
   roundLimit: number;
   /** What each Player may spend in the Draft; null for the default at that number of Players. */
   budget: number | null;
 }
 
-export const DEFAULT_SETTINGS: Settings = { roundLimit: 25, budget: null };
+export const DEFAULT_SETTINGS: Settings = { mode: 'bodyCount', roundLimit: 25, budget: null };
+
+/** The most extra Rounds a tie for first is played on for. */
+export const SUDDEN_DEATH_ROUNDS = 5;
 
 /** The pieces a Player bought in the Draft: how many of each kind. */
 export type Force = Record<PieceType, number>;
@@ -47,6 +54,19 @@ export interface Deployment {
   placed: Arrangement[];
   /** Which seats are Ready. Public. */
   ready: boolean[];
+}
+
+/** How a game ended, and for whom. */
+export interface Result {
+  /**
+   * What ended it: the Round limit, a Sudden Death Round, one Player left, a Stalemate, or
+   * the Mode's own rule.
+   */
+  reason: 'roundLimit' | 'suddenDeath' | 'lastPlayer' | 'stalemate' | 'mode';
+  /** The winner, or the Players who share the win. Nobody, in a Stalemate. */
+  winners: Seat[];
+  /** In a Stalemate: the seat that had pieces and no legal move. */
+  stuck?: Seat;
 }
 
 /** One Player's place in the final ranking. Players level on score share a rank. */
@@ -76,6 +96,10 @@ export interface Game {
   /** Which seats are Eliminated. They keep their score and take no more turns. */
   eliminated: boolean[];
   lastMove: { from: CellId; to: CellId } | null;
+  /** The extra Round being played after a tie for first, from 1; 0 before any. */
+  suddenDeath: number;
+  /** How the game ended, once it has. */
+  result: Result | null;
   /** The final ranking, best first, once the game has ended. */
   ranking: Standing[] | null;
 }

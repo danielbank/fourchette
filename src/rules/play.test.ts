@@ -202,20 +202,14 @@ describe('The Round limit', () => {
   });
 
   it('no move is accepted once the game has ended', () => {
-    let g = position(2, { ...kings }, { turn: 1, round: 1 }, { roundLimit: 1 });
+    let g = position(2, { ...kings }, { turn: 1, round: 1, scores: [1, 0] }, { roundLimit: 1 });
     g = act(g, moveBy(1, sq(7, 7), sq(7, 6)));
     expect(() => act(g, moveBy(0, sq(0, 0), sq(0, 1)))).toThrow(/no game/i);
     expect(viewFor(g, 'p0').game?.moves).toEqual([]);
   });
 
-  it('Players level on score share a rank', () => {
-    let g = position(2, { ...kings }, { turn: 1, scores: [4, 4] }, { roundLimit: 1 });
-    g = act(g, moveBy(1, sq(7, 7), sq(7, 6)));
-    expect(g.game?.ranking?.map((s) => s.rank)).toEqual([1, 1]);
-  });
-
   it('a full game of shuffling rooks runs to the default limit of 25 Rounds', () => {
-    let g = position(2, { [sq(0, 0)]: ['rook', 0], [sq(7, 7)]: ['rook', 1] });
+    let g = position(2, { [sq(0, 0)]: ['rook', 0], [sq(7, 7)]: ['rook', 1] }, { scores: [1, 0] });
     for (let round = 1; round <= 25; round++) {
       expect(g.phase).toBe('play');
       const up = round % 2 === 1;
@@ -229,7 +223,7 @@ describe('The Round limit', () => {
   });
 
   it('the host takes the table back to the lobby, keeping the Players', () => {
-    let g = position(2, { ...kings }, { turn: 1 }, { roundLimit: 1 });
+    let g = position(2, { ...kings }, { turn: 1, scores: [1, 0] }, { roundLimit: 1 });
     g = act(g, moveBy(1, sq(7, 7), sq(7, 6)));
     expect(() => applyAction(g, 'p1', { type: 'toLobby' })).toThrow(/host/i);
     g = act(g, ['p0', { type: 'toLobby' }]);

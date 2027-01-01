@@ -1,11 +1,10 @@
-import { createBoard } from '../../rules/index.ts';
+import { createBoard, SUDDEN_DEATH_ROUNDS } from '../../rules/index.ts';
 import type { GameView, Player, PlayerView } from '../../rules/index.ts';
 import { send } from '../socket.ts';
 import { Board } from './board/Board.tsx';
+import { resultText } from './resultText.ts';
 import { seated } from './seated.ts';
 import css from './Game.module.css';
-
-const NAMES = new Intl.ListFormat('en', { type: 'conjunction' });
 
 export function Game({ view, game }: { view: PlayerView; game: GameView }) {
   const players = seated(view, game);
@@ -28,6 +27,7 @@ export function Game({ view, game }: { view: PlayerView; game: GameView }) {
             viewFrom={game.yourSeat ?? 0}
             moves={over ? [] : game.moves}
             lastMove={game.lastMove}
+            reveal={over}
             onMove={({ from, to, target, zig, promote }) =>
               void send({ type: 'move', from, to, target, zig, promote })
             }
@@ -38,7 +38,10 @@ export function Game({ view, game }: { view: PlayerView; game: GameView }) {
         <div>
           <h1>Body Count</h1>
           <div className={css.meta}>
-            Round {game.round} of {view.settings.roundLimit} · {players.length} players
+            {game.suddenDeath > 0
+              ? `Sudden Death: extra Round ${game.suddenDeath} of ${SUDDEN_DEATH_ROUNDS}`
+              : `Round ${game.round} of ${view.settings.roundLimit}`}{' '}
+            · {players.length} players
           </div>
         </div>
         <div className={css.turn} aria-live="polite" data-testid="status">
@@ -77,25 +80,33 @@ export function Game({ view, game }: { view: PlayerView; game: GameView }) {
 
 function Ranking({ view, game, players }: { view: PlayerView; game: GameView; players: Player[] }) {
   const ranking = game.ranking ?? [];
-  const winners = ranking.filter((s) => s.rank === 1).map((s) => players[s.seat]?.name ?? '');
+  const drawn = game.result?.reason === 'stalemate';
+  const { headline, why } = game.result
+    ? resultText(
+        game.result,
+        players.map((p) => p.name),
+        game.suddenDeath,
+      )
+    : { headline: 'Game over', why: '' };
   return (
     <section className={css.ranking} aria-labelledby="ranking-title" data-testid="ranking">
-      <h2 id="ranking-title">
-        {winners.length === 1 ? `${winners[0]} wins` : `${NAMES.format(winners)} share the win`}
-      </h2>
+      <h2 id="ranking-title">{headline}</h2>
+      {why ? <p className={css.why}>{why}</p> : null}
       <ol>
         {ranking.map((s) => (
           <li key={s.seat}>
-            <span className={css.rank}>{s.rank}</span>
+            <span className={css.rank}>{drawn ? '–' : s.rank}</span>
             <span
               className={css.swatch}
               style={{ background: `var(--${players[s.seat]?.colour})` }}
             />
             <span className={css.name}>{players[s.seat]?.name}</span>
+            {game.eliminated[s.seat] ? <span className={css.tag}>out</span> : null}
             <span className={css.pts}>{s.score}</span>
           </li>
         ))}
       </ol>
+      <p className={css.why}>Every pawn’s Target is now shown on the board.</p>
       {view.you === view.hostId ? (
         <button className={css.primary} onClick={() => void send({ type: 'toLobby' })}>
           Back to the lobby

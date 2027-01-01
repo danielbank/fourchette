@@ -28,6 +28,8 @@ interface Props {
   /** The viewer's legal moves; empty when it is not their turn. */
   moves: Move[];
   lastMove: { from: CellId; to: CellId } | null;
+  /** The game is over: every pawn's Lane is shown, in its Target's colour. */
+  reveal?: boolean;
   onMove(move: Move): void;
 }
 
@@ -53,7 +55,16 @@ const pathPoints = (board: BoardShape, path: CellId[]) =>
     .map((c) => `${c?.x},${c?.y}`)
     .join(' ');
 
-export function Board({ board, pieces, seats, viewFrom, moves, lastMove, onMove }: Props) {
+export function Board({
+  board,
+  pieces,
+  seats,
+  viewFrom,
+  moves,
+  lastMove,
+  reveal = false,
+  onMove,
+}: Props) {
   const [picked, setPicked] = useState<CellId | null>(null);
   const [steer, setSteer] = useState<string | null>(null);
   const [promoting, setPromoting] = useState<CellId | null>(null);
@@ -96,7 +107,11 @@ export function Board({ board, pieces, seats, viewFrom, moves, lastMove, onMove 
             onTap={() => tap(c.id)}
           />
         ))}
-        <OwnLanes board={board} pieces={pieces} viewFrom={viewFrom} selected={selected} />
+        {reveal ? (
+          <AllLanes board={board} pieces={pieces} seats={seats} />
+        ) : (
+          <OwnLanes board={board} pieces={pieces} viewFrom={viewFrom} selected={selected} />
+        )}
         {steering && selected !== null ? (
           <LaneChoices
             board={board}
@@ -271,6 +286,29 @@ function OwnLanes({
       >
         <polyline points={pathPoints(board, path)} />
         <circle cx={end?.x} cy={end?.y} r={0.13} />
+      </g>
+    );
+  });
+}
+
+/** Once the game is over every pawn's Target is revealed: each Lane in its Target's colour. */
+function AllLanes({ board, pieces, seats }: Pick<Props, 'board' | 'pieces' | 'seats'>) {
+  return Object.entries(pieces).map(([cell, piece]) => {
+    const lane = laneOf(piece);
+    if (!lane) return null;
+    const path = lanePath(board, cell, lane);
+    const end = board.cell(path.at(-1) ?? cell);
+    return (
+      <g
+        key={cell}
+        className={css.revealed}
+        style={colourOf(seats[lane.target])}
+        data-testid="revealed-lane"
+        data-target={lane.target}
+      >
+        <polyline points={pathPoints(board, path)} />
+        <circle cx={end?.x} cy={end?.y} r={0.14} />
+        <circle className={css.pip} cx={board.cell(cell)?.x} cy={board.cell(cell)?.y} r={0.13} />
       </g>
     );
   });

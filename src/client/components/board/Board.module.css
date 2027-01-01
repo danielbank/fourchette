@@ -101,6 +101,26 @@
 .laneOn {
   opacity: 0.9;
 }
+/* The end of the game: every pawn's Lane, in its Target's colour, and a pip on the pawn. */
+.revealed {
+  pointer-events: none;
+}
+.revealed polyline {
+  fill: none;
+  stroke: var(--pc);
+  stroke-width: 0.09;
+  stroke-dasharray: 0.02 0.19;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.revealed circle {
+  fill: var(--pc);
+  stroke: var(--ink);
+  stroke-width: 0.04;
+}
+.revealed .pip {
+  transform: translate(0.27px, 0.27px);
+}
 /* The Lane picker: one line per Target, in that Player's colour. */
 .choice {
   cursor: pointer;
