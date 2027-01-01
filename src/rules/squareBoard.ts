@@ -1,5 +1,5 @@
 /** Square cells: the 8×8 board for two Players and the 14×14 board with its corners missing for four. */
-import type { Board, Cell, CellId, Seat } from './board.ts';
+import type { Board, Cell, CellId, Lane, Seat } from './board.ts';
 
 /** Seat 0's forward, then each next seat's, clockwise. Seat 0 sits at the bottom, at row 0. */
 const ROOK = [
@@ -50,14 +50,20 @@ function squareBoard(players: number, width: number, corner: number, sides: 2 | 
   };
 
   const home = new Map<CellId, { seat: Seat; backRow: boolean }>();
+  const homes: CellId[][] = [];
   for (let seat = 0; seat < players; seat++) {
-    for (let i = 0; i < HOME_WIDTH; i++) {
-      for (let depth = 0; depth < HOME_DEPTH; depth++) {
+    const mine: CellId[] = [];
+    for (let depth = 0; depth < HOME_DEPTH; depth++) {
+      for (let i = 0; i < HOME_WIDTH; i++) {
         const [col, row] = turned((width - HOME_WIDTH) / 2 + i, depth, seat);
         home.set(squareId(col, row), { seat, backRow: depth === 0 });
+        mine.push(squareId(col, row));
       }
     }
+    homes.push(mine);
   }
+  /** The rook heading that is straight ahead for a seat. */
+  const forward = (seat: Seat) => seat * (4 / sides);
 
   const cells: Cell[] = [];
   const at = new Map<CellId, { cell: Cell; col: number; row: number }>();
@@ -90,10 +96,25 @@ function squareBoard(players: number, width: number, corner: number, sides: 2 | 
     cells,
     rookHeadings: 4,
     bishopHeadings: 4,
+    cellCorners: [
+      [-0.5, -0.5],
+      [0.5, -0.5],
+      [0.5, 0.5],
+      [-0.5, 0.5],
+    ],
     cell: (id) => at.get(id)?.cell,
+    homeCells: (seat) => [...(homes[seat] ?? [])],
+    seatAngle: (seat) => seat * (360 / sides),
     rookStep: (from, heading) => offset(from, ROOK[heading]),
     bishopStep: (from, heading) => offset(from, BISHOP[heading]),
     knightCells: (from) => KNIGHT.map((d) => offset(from, d)).filter((id) => id !== null),
+    // Until pawns are steered, the one Lane runs straight up the file to the Player opposite.
+    lanes: (owner) => [{ owner, target: (owner + players / 2) % players }],
+    pawnStep: (from, lane) => offset(from, ROOK[forward(lane.owner)]),
+    pawnCaptures: (from, lane: Lane) =>
+      [BISHOP[(forward(lane.owner) + 3) % 4], BISHOP[forward(lane.owner)]]
+        .map((d) => offset(from, d))
+        .filter((id) => id !== null),
   };
 }
 

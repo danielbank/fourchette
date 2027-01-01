@@ -1,13 +1,17 @@
 /** The table: the one game and who sits where. Pure of sockets; the app wires it up. */
 import { randomUUID } from 'node:crypto';
 import { applyAction, newGame, viewFor } from '../rules/index.ts';
-import type { Action, GameState, PlayerId, PlayerView } from '../rules/index.ts';
+import type { Action, GameState, PlayerId, PlayerView, Settings } from '../rules/index.ts';
 
 export class Table {
-  state: GameState = newGame();
+  state: GameState;
   /** seat token → Player id */
   private seats = new Map<string, PlayerId>();
   private listeners = new Set<() => void>();
+
+  constructor(settings: Partial<Settings> = {}) {
+    this.state = newGame(settings);
+  }
 
   /** The Player id for a seat token; a new token gets a fresh id that joins on its first action. */
   playerFor(token: string): PlayerId {

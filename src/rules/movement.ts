@@ -7,6 +7,8 @@ export interface Piece {
   type: PieceType;
   /** The seat of the Player it belongs to. */
   owner: Seat;
+  /** Set once a pawn has made its first move, which is the only one that may be a double step. */
+  moved?: true;
 }
 
 /** What stands where. */
@@ -67,7 +69,18 @@ export function movesFrom(board: Board, position: Position, from: CellId): Move[
       for (const to of board.knightCells(from)) land(to);
       break;
     case 'pawn':
-      // Pawns follow lanes, which come with the pawn rules.
+      for (const lane of board.lanes(piece.owner)) {
+        const one = board.pawnStep(from, lane);
+        if (one !== null && !position.pieces[one]) {
+          moves.push({ from, to: one, capture: false });
+          const two = piece.moved ? null : board.pawnStep(one, lane);
+          if (two !== null && !position.pieces[two]) moves.push({ from, to: two, capture: false });
+        }
+        for (const to of board.pawnCaptures(from, lane)) {
+          const there = position.pieces[to];
+          if (there && there.owner !== piece.owner) moves.push({ from, to, capture: true });
+        }
+      }
       break;
   }
   return moves;

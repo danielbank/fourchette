@@ -4,13 +4,15 @@ import type { AddressInfo } from 'node:net';
 import { networkInterfaces } from 'node:os';
 import express from 'express';
 import { Server } from 'socket.io';
-import { RuleError, type Action } from '../rules/index.ts';
+import { RuleError, type Action, type Settings } from '../rules/index.ts';
 import { Table } from './table.ts';
 
 export interface ServerOptions {
   port?: number;
   /** Folder of the built client to serve, if any. */
   clientDir?: string;
+  /** Settings the table starts with, in place of the defaults. */
+  settings?: Partial<Settings>;
 }
 
 export interface RunningServer {
@@ -46,7 +48,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
   if (options.clientDir) app.use(express.static(options.clientDir));
   const http = createServer(app);
   const io = new Server(http);
-  const table = new Table();
+  const table = new Table(options.settings);
 
   table.onChange(() => {
     for (const socket of io.sockets.sockets.values()) {

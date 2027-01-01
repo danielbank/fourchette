@@ -1,4 +1,5 @@
 import { RuleError } from './errors.ts';
+import { move, start, toLobby } from './play.ts';
 import { COLOURS, MAX_NAME_LENGTH, MAX_PLAYERS } from './types.ts';
 import type { Action, ActionResult, GameState, PlayerId } from './types.ts';
 
@@ -8,6 +9,15 @@ export function applyAction(state: GameState, actor: PlayerId, action: Action): 
   switch (action?.type) {
     case 'join':
       join(g, actor, action);
+      break;
+    case 'start':
+      start(g, actor);
+      break;
+    case 'move':
+      move(g, actor, action.from, action.to);
+      break;
+    case 'toLobby':
+      toLobby(g, actor);
       break;
     default:
       throw new RuleError('There is no such action');

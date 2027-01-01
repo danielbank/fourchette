@@ -21,6 +21,12 @@ export interface Cell {
   y: number;
 }
 
+/** The path a pawn follows: whose pawn it is and whose Home Side it is travelling to. */
+export interface Lane {
+  owner: Seat;
+  target: Seat;
+}
+
 export interface Board {
   /** How many Players this board seats. */
   readonly players: number;
@@ -28,11 +34,23 @@ export interface Board {
   /** How many headings a rook has, and a bishop: four on squares, six on hexagons. */
   readonly rookHeadings: number;
   readonly bishopHeadings: number;
+  /** The corners of every cell, as offsets from its centre, for drawing. */
+  readonly cellCorners: readonly (readonly [number, number])[];
   cell(id: CellId): Cell | undefined;
+  /** A Home Side's cells: the Back Row from its owner's left to right, then the row in front. */
+  homeCells(seat: Seat): CellId[];
+  /** How far clockwise round the board a seat's Home Side is from seat 0's, in degrees. */
+  seatAngle(seat: Seat): number;
   /** The cell one rook step from a cell in a heading, or null at the edge of the board. */
   rookStep(from: CellId, heading: number): CellId | null;
   /** The cell one bishop step from a cell in a heading, or null at the edge of the board. */
   bishopStep(from: CellId, heading: number): CellId | null;
   /** The cells a knight on this cell can land on. */
   knightCells(from: CellId): CellId[];
+  /** The Lanes a pawn of this seat may be steered onto. */
+  lanes(owner: Seat): Lane[];
+  /** The next cell along a pawn's Lane, or null where the Lane ends. */
+  pawnStep(from: CellId, lane: Lane): CellId | null;
+  /** The cells a pawn on this cell of its Lane captures on. */
+  pawnCaptures(from: CellId, lane: Lane): CellId[];
 }

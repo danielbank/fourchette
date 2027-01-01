@@ -155,6 +155,10 @@
   cursor: pointer;
   min-height: 44px;
 }
+.primary:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
 .primary:focus-visible,
 .field input:focus-visible,
 .address:focus-visible {
