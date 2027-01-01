@@ -55,6 +55,8 @@ export interface Game {
   round: number;
   /** Each seat's score. */
   scores: number[];
+  /** Which seats are Eliminated. They keep their score and take no more turns. */
+  eliminated: boolean[];
   lastMove: { from: CellId; to: CellId } | null;
   /** The final ranking, best first, once the game has ended. */
   ranking: Standing[] | null;
@@ -68,6 +70,8 @@ export interface GameState {
   hostId: PlayerId | null;
   settings: Settings;
   game: Game | null;
+  /** The seeded random generator's state: the engine draws seats and the first Player from it. */
+  rng: number;
 }
 
 export type Action =

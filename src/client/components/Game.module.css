@@ -63,6 +63,10 @@
     0 1px 0 var(--line),
     0 6px 14px rgba(74, 46, 20, 0.1);
 }
+.scores li.out .name {
+  text-decoration: line-through;
+  color: var(--ink-dim);
+}
 .swatch {
   width: 0.8em;
   height: 0.8em;
@@ -171,7 +175,7 @@
     margin-left: 2px;
   }
   .scores .tag {
-    display: none;
+    font-size: 0.68rem;
   }
   .play {
     padding: 10px;

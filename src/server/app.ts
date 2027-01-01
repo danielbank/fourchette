@@ -13,6 +13,8 @@ export interface ServerOptions {
   clientDir?: string;
   /** Settings the table starts with, in place of the defaults. */
   settings?: Partial<Settings>;
+  /** Seeds the draws of seats and first Player; the time, unless a test fixes it. */
+  seed?: number;
 }
 
 export interface RunningServer {
@@ -48,7 +50,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
   if (options.clientDir) app.use(express.static(options.clientDir));
   const http = createServer(app);
   const io = new Server(http);
-  const table = new Table(options.settings);
+  const table = new Table(options.settings, options.seed);
 
   table.onChange(() => {
     for (const socket of io.sockets.sockets.values()) {
