@@ -21,9 +21,11 @@ export function lobby(players: number, settings: Partial<Settings> = {}): GameSt
   return g;
 }
 
-/** A started game. */
+/** A started game, with the draw undone: Player pn sits at seat n and seat 0 moves first. */
 export function started(players: number, settings: Partial<Settings> = {}): GameState {
-  return act(lobby(players, settings), ['p0', { type: 'start' }]);
+  const g = act(lobby(players, settings), ['p0', { type: 'start' }]);
+  const seats = g.players.map((p) => p.id);
+  return { ...g, game: { ...g.game!, seats, first: 0, turn: 0 } };
 }
 
 export type Placed = Record<string, readonly [PieceType, number] | Piece>;

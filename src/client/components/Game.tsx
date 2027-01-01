@@ -4,6 +4,8 @@ import { send } from '../socket.ts';
 import { Board } from './board/Board.tsx';
 import css from './Game.module.css';
 
+const NAMES = new Intl.ListFormat('en', { type: 'conjunction' });
+
 /** Players in seat order. */
 function seated(view: PlayerView, game: GameView): Player[] {
   return game.seats.map((id) => view.players.find((p) => p.id === id)!);
@@ -15,7 +17,9 @@ export function Game({ view, game }: { view: PlayerView; game: GameView }) {
   const over = view.phase === 'ended';
   const mover = players[game.turn];
   const yours = game.yourSeat === game.turn;
-  const status = over ? 'Game over' : yours ? 'Your move' : `${mover?.name} to move`;
+  const out = game.yourSeat !== null && game.eliminated[game.yourSeat];
+  const waiting = out ? `You are out. ${mover?.name} to move` : `${mover?.name} to move`;
+  const status = over ? 'Game over' : yours ? 'Your move' : waiting;
 
   return (
     <div className={css.game}>
@@ -46,12 +50,16 @@ export function Game({ view, game }: { view: PlayerView; game: GameView }) {
           {players.map((p, seat) => (
             <li
               key={p.id}
-              className={!over && seat === game.turn ? css.on : undefined}
+              className={[
+                !over && seat === game.turn ? css.on : '',
+                game.eliminated[seat] ? css.out : '',
+              ].join(' ')}
               data-testid="score"
             >
               <span className={css.swatch} style={{ background: `var(--${p.colour})` }} />
               <span className={css.name}>{p.name}</span>
               {seat === game.yourSeat ? <span className={css.tag}>you</span> : null}
+              {game.eliminated[seat] ? <span className={css.tag}>out</span> : null}
               <span className={css.pts}>{game.scores[seat]}</span>
             </li>
           ))}
@@ -71,11 +79,11 @@ export function Game({ view, game }: { view: PlayerView; game: GameView }) {
 
 function Ranking({ view, game, players }: { view: PlayerView; game: GameView; players: Player[] }) {
   const ranking = game.ranking ?? [];
-  const winners = ranking.filter((s) => s.rank === 1).map((s) => players[s.seat]?.name);
+  const winners = ranking.filter((s) => s.rank === 1).map((s) => players[s.seat]?.name ?? '');
   return (
     <section className={css.ranking} aria-labelledby="ranking-title" data-testid="ranking">
       <h2 id="ranking-title">
-        {winners.length === 1 ? `${winners[0]} wins` : `${winners.join(' and ')} share the win`}
+        {winners.length === 1 ? `${winners[0]} wins` : `${NAMES.format(winners)} share the win`}
       </h2>
       <ol>
         {ranking.map((s) => (

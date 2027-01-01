@@ -3,6 +3,7 @@ import type { Board, Seat } from './board.ts';
 import { createBoard } from './boards.ts';
 import { RuleError } from './errors.ts';
 import { movesFrom, type Move, type PieceType } from './movement.ts';
+import { pick, shuffle } from './rng.ts';
 import { COSTS } from './types.ts';
 import type { Game, GameState, PlayerId, Standing } from './types.ts';
 
@@ -19,7 +20,7 @@ const BACK_ROW: PieceType[] = [
 ];
 
 /** Player counts a game can be started with so far. */
-const PLAYABLE = [2];
+const PLAYABLE = [2, 4];
 
 /** Why the host cannot start yet, or null if they can. */
 export function startBlocked(g: GameState): string | null {
@@ -39,15 +40,21 @@ export function start(g: GameState, actor: PlayerId): void {
   const blocked = startBlocked(g);
   if (blocked) throw new RuleError(blocked);
 
-  const seats = g.players.map((p) => p.id);
+  // Seats and the first Player are drawn afresh for every game.
+  const seats = shuffle(
+    g,
+    g.players.map((p) => p.id),
+  );
+  const first = pick(g, seats.length);
   const board = createBoard(seats.length);
   const game: Game = {
     seats,
     pieces: {},
-    turn: 0,
-    first: 0,
+    turn: first,
+    first,
     round: 1,
     scores: seats.map(() => 0),
+    eliminated: seats.map(() => false),
     lastMove: null,
     ranking: null,
   };
@@ -91,17 +98,40 @@ export function move(g: GameState, actor: PlayerId, from: string, to: string): v
   delete game.pieces[from];
   game.pieces[to] = piece.type === 'pawn' ? { ...piece, moved: true } : piece;
   game.lastMove = { from, to };
+  eliminateEmptyHanded(game);
   endTurn(g, game);
 }
 
+/** Outside Classic Chess, a Player with no pieces left is Eliminated. */
+function eliminateEmptyHanded(game: Game): void {
+  const holding = new Set(Object.values(game.pieces).map((p) => p.owner));
+  game.seats.forEach((_, seat) => {
+    if (!holding.has(seat)) game.eliminated[seat] = true;
+  });
+}
+
+function end(g: GameState, game: Game): void {
+  game.ranking = rank(game.scores);
+  g.phase = 'ended';
+}
+
+/**
+ * Play passes clockwise to the next seat still in the game. A Round is one pass: it is over
+ * when play comes back round to the first seat, whether or not that Player is still in.
+ */
 function endTurn(g: GameState, game: Game): void {
-  game.turn = (game.turn + 1) % game.seats.length;
-  if (game.turn !== game.first) return;
-  if (game.round >= g.settings.roundLimit) {
-    game.ranking = rank(game.scores);
-    g.phase = 'ended';
-    return;
-  }
+  const seats = game.seats.length;
+  // With one Player left the game ends on the scores as they stand.
+  if (game.eliminated.filter((out) => !out).length <= 1) return end(g, game);
+  let passed = false;
+  let next = game.turn;
+  do {
+    next = (next + 1) % seats;
+    if (next === game.first) passed = true;
+  } while (game.eliminated[next]);
+  game.turn = next;
+  if (!passed) return;
+  if (game.round >= g.settings.roundLimit) return end(g, game);
   game.round += 1;
 }
 

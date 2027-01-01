@@ -9,8 +9,8 @@ export class Table {
   private seats = new Map<string, PlayerId>();
   private listeners = new Set<() => void>();
 
-  constructor(settings: Partial<Settings> = {}) {
-    this.state = newGame(settings);
+  constructor(settings: Partial<Settings> = {}, seed = Date.now()) {
+    this.state = newGame(settings, seed);
   }
 
   /** The Player id for a seat token; a new token gets a fresh id that joins on its first action. */
