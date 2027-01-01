@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createBoard, viewFor, type Force, type GameState } from './index.ts';
-import { act, lobby } from './testing.ts';
+import { act, deployed, lobby } from './testing.ts';
 
 type Bought = Partial<Force>;
 
@@ -130,8 +130,9 @@ describe('Ready', () => {
     g = act(g, ready(0), ready(1), ready(0, false), buy(0, { queen: 2 }), ready(0));
     expect(g.phase).toBe('draft');
     g = act(g, ready(2));
-    expect(g.phase).toBe('play');
-    expect(() => act(g, ready(0, false))).toThrow(/draft/i);
+    expect(g.phase).toBe('deploy');
+    // Un-Ready now belongs to the Deployment, and leaves the Force as it is.
+    expect(act(g, ready(0, false)).game!.draft.ready).toEqual([true, true, true]);
     expect(() => act(g, buy(0, { pawn: 1 }))).toThrow(/draft/i);
   });
 });
@@ -167,46 +168,17 @@ describe('What the Draft shows', () => {
 describe('After the Draft', () => {
   const full = { king: 1, queen: 1, rook: 2, pawn: 6 };
 
-  it('each Force is placed on its own home, pawns in front and the rest behind', () => {
-    for (const players of [2, 3, 4, 5, 6]) {
-      const board = createBoard(players);
-      let g = drafting(players);
-      for (let s = 0; s < players; s++) g = act(g, buy(s, { king: 1, rook: 1, pawn: 3 }), ready(s));
-      expect(g.phase).toBe('play');
-      for (let s = 0; s < players; s++) {
-        const mine = piecesOf(g, s);
-        expect(mine.map(([, p]) => p.type).sort()).toEqual([
-          'king',
-          'pawn',
-          'pawn',
-          'pawn',
-          'rook',
-        ]);
-        for (const [cell, p] of mine) {
-          expect(board.cell(cell)).toMatchObject({ home: s, backRow: p.type !== 'pawn' });
-        }
-      }
-    }
-  });
-
-  it('pieces that do not fit their row spill onto the other', () => {
-    let g = act(drafting(2), buy(0, { pawn: 16 }), buy(1, { knight: 10 }), ready(0), ready(1));
-    const board = createBoard(2);
-    expect(piecesOf(g, 0)).toHaveLength(16);
-    const knights = piecesOf(g, 1).map(([cell]) => board.cell(cell)!.backRow);
-    expect(knights.filter(Boolean)).toHaveLength(8);
-    expect(knights.filter((back) => !back)).toHaveLength(2);
-    // One piece to a cell.
-    g = act(
-      drafting(6, 60),
-      ...[0, 1, 2, 3, 4, 5].flatMap((s) => [buy(s, { pawn: 2, rook: 7 }), ready(s)]),
-    );
-    expect(Object.keys(g.game!.pieces)).toHaveLength(54);
+  it('the Deployment opens, with nothing on the board yet', () => {
+    const g = act(drafting(2), buy(0, full), buy(1, full), ready(1), ready(0));
+    expect(g.phase).toBe('deploy');
+    expect(g.game!.pieces).toEqual({});
   });
 
   it('unspent Budget has no effect', () => {
-    const spendthrift = act(drafting(2), buy(0, full), buy(1, full), ready(0), ready(1));
-    const frugal = act(drafting(2), buy(0, full), buy(1, { pawn: 1 }), ready(0), ready(1));
+    const spendthrift = deployed(act(drafting(2), buy(0, full), buy(1, full), ready(0), ready(1)));
+    const frugal = deployed(
+      act(drafting(2), buy(0, full), buy(1, { pawn: 1 }), ready(0), ready(1)),
+    );
     expect(frugal.game!.scores).toEqual([0, 0]);
     expect(frugal.game!.eliminated).toEqual([false, false]);
     expect(piecesOf(frugal, 1)).toHaveLength(1);
@@ -215,19 +187,16 @@ describe('After the Draft', () => {
     expect(frugal.game!.round).toBe(1);
   });
 
-  it('play begins with the first Player, in Round 1', () => {
-    const g = act(drafting(2), buy(0, full), buy(1, full), ready(1), ready(0));
-    expect(g.game).toMatchObject({ turn: 0, round: 1 });
-    expect(viewFor(g, 'p0').game!.moves.length).toBeGreaterThan(0);
-  });
-
   it('there is one Draft per game, and a fresh one for the next', () => {
-    let g = act(drafting(2, 30), buy(0, { queen: 1 }), buy(1, { pawn: 1 }), ready(0), ready(1));
-    // Round 2, so the queen may take the lone pawn and end the game.
+    let g = deployed(
+      act(drafting(2), buy(0, { queen: 1 }), buy(1, { pawn: 1 }), ready(0), ready(1)),
+    );
+    expect(() => act(g, buy(0, { queen: 2 }))).toThrow(/draft/i);
     g = { ...g, phase: 'ended' };
     g = act(g, ['p0', { type: 'toLobby' }], ['p0', { type: 'start' }]);
     expect(g.phase).toBe('draft');
     expect(g.game!.draft.forces.every((f) => Object.values(f).every((n) => n === 0))).toBe(true);
     expect(g.game!.draft.ready).toEqual([false, false]);
+    expect(g.game!.deploy.placed).toEqual([{}, {}]);
   });
 });

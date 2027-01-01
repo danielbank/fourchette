@@ -8,5 +8,6 @@ export { legalMoves } from './play.ts';
 export type { Board, Cell, CellId, Lane, Seat } from './board.ts';
 export type { Move, Piece, PieceType, Position } from './movement.ts';
 export { COSTS, PIECE_TYPES } from './costs.ts';
+export { autoDeployment, unplaced } from './deploy.ts';
 export { defaultBudget, forceCap, forceCost, forceSize } from './draft.ts';
 export * from './types.ts';
