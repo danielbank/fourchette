@@ -1,20 +1,11 @@
 /** Starting a game, taking turns, scoring and ending. */
 import type { Board, Seat } from './board.ts';
 import { createBoard } from './boards.ts';
+import { openDraft } from './draft.ts';
 import { RuleError } from './errors.ts';
-import { laneOf, movesFrom, pawnOn, type Move, type Piece, type PieceType } from './movement.ts';
+import { laneOf, movesFrom, pawnOn, type Move, type Piece } from './movement.ts';
 import { pick, shuffle } from './rng.ts';
 import type { Game, GameState, PlayerId, Standing } from './types.ts';
-
-/**
- * The fixed force each Player gets until there is a Draft: a Back Row by the size of the home
- * (a chess set where it fits), with pawns on every cell in front.
- */
-const BACK_ROWS: Record<number, PieceType[]> = {
-  8: ['rook', 'knight', 'bishop', 'queen', 'king', 'bishop', 'knight', 'rook'],
-  7: ['rook', 'knight', 'bishop', 'king', 'bishop', 'knight', 'rook'],
-  5: ['knight', 'bishop', 'king', 'bishop', 'knight'],
-};
 
 /** Why the host cannot start yet, or null if they can. */
 export function startBlocked(g: GameState): string | null {
@@ -38,10 +29,10 @@ export function start(g: GameState, actor: PlayerId): void {
     g.players.map((p) => p.id),
   );
   const first = pick(g, seats.length);
-  const board = createBoard(seats.length);
-  const game: Game = {
+  g.game = {
     seats,
     pieces: {},
+    draft: openDraft(g, seats),
     turn: first,
     first,
     round: 1,
@@ -50,15 +41,7 @@ export function start(g: GameState, actor: PlayerId): void {
     lastMove: null,
     ranking: null,
   };
-  seats.forEach((_, seat) => {
-    const home = board.homeCells(seat).map((id) => board.cell(id)!);
-    const backRow = BACK_ROWS[home.filter((c) => c.backRow).length] ?? [];
-    home.forEach((cell, i) => {
-      game.pieces[cell.id] = { type: (cell.backRow && backRow[i]) || 'pawn', owner: seat };
-    });
-  });
-  g.game = game;
-  g.phase = 'play';
+  g.phase = 'draft';
 }
 
 /** Every legal move for the seat whose turn it is. */

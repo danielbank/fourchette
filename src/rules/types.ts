@@ -16,14 +16,28 @@ export interface Player {
   colour: Colour;
 }
 
-export type Phase = 'lobby' | 'play' | 'ended';
+export type Phase = 'lobby' | 'draft' | 'play' | 'ended';
 
 export interface Settings {
   /** The game ends after the last Player's turn of this Round. */
   roundLimit: number;
+  /** What each Player may spend in the Draft; null for the default at that number of Players. */
+  budget: number | null;
 }
 
-export const DEFAULT_SETTINGS: Settings = { roundLimit: 25 };
+export const DEFAULT_SETTINGS: Settings = { roundLimit: 25, budget: null };
+
+/** The pieces a Player bought in the Draft: how many of each kind. */
+export type Force = Record<PieceType, number>;
+
+export interface Draft {
+  /** What each Player may spend. Unspent Budget is lost. */
+  budget: number;
+  /** Each seat's Force so far. Private to its Player until every Player is Ready. */
+  forces: Force[];
+  /** Which seats are Ready. Public. */
+  ready: boolean[];
+}
 
 /** One Player's place in the final ranking. Players level on score share a rank. */
 export interface Standing {
@@ -43,6 +57,8 @@ export interface Game {
   first: Seat;
   /** The Round being played, from 1. */
   round: number;
+  /** The Draft that opened this game; its Forces stay on show once revealed. */
+  draft: Draft;
   /** Each seat's score. */
   scores: number[];
   /** Which seats are Eliminated. They keep their score and take no more turns. */
@@ -66,8 +82,12 @@ export interface GameState {
 
 export type Action =
   | { type: 'join'; name: string; colour: Colour }
-  /** The host starts the game. */
+  /** The host starts the game, which opens the Draft. */
   | { type: 'start' }
+  /** A Player sets their whole Force, within the Budget and the size of their home. */
+  | { type: 'draft'; force: Partial<Force> }
+  /** Ready locks a Force and un-Ready opens it; the Draft ends when the last Player readies. */
+  | { type: 'ready'; ready: boolean }
   /** A pawn's first move names its Target; a move onto the Target's Back Row names the promotion. */
   | { type: 'move'; from: CellId; to: CellId; target?: Seat; zig?: 0 | 1; promote?: PieceType }
   /** The host takes the table back to the lobby after a game. */
@@ -96,7 +116,13 @@ export interface PieceView extends Piece {
   facing?: number;
 }
 
-export interface GameView extends Omit<Game, 'pieces'> {
+export interface DraftView extends Omit<Draft, 'forces'> {
+  /** The viewer's own Force; the others are null until every Force is revealed. */
+  forces: (Force | null)[];
+}
+
+export interface GameView extends Omit<Game, 'pieces' | 'draft'> {
+  draft: DraftView;
   /** Other Players' pawns come without their Target until the game has ended. */
   pieces: Record<CellId, PieceView>;
   /** The viewer's seat, or null for a device that is only watching. */

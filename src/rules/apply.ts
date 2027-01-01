@@ -1,3 +1,4 @@
+import { draft, ready } from './draft.ts';
 import { RuleError } from './errors.ts';
 import { move, start, toLobby } from './play.ts';
 import { COLOURS, MAX_NAME_LENGTH, MAX_PLAYERS } from './types.ts';
@@ -12,6 +13,12 @@ export function applyAction(state: GameState, actor: PlayerId, action: Action): 
       break;
     case 'start':
       start(g, actor);
+      break;
+    case 'draft':
+      draft(g, actor, action.force);
+      break;
+    case 'ready':
+      ready(g, actor, action.ready);
       break;
     case 'move':
       move(g, actor, action);

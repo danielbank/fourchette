@@ -48,6 +48,14 @@ _Avoid_: Points pool, allowance
 The set of pieces a **Player** bought in the **Draft**.
 _Avoid_: Army, team, roster, set
 
+**Force Cap**:
+The most pieces a **Force** may hold: one for each **Cell** of a **Home Side**.
+_Avoid_: Army limit, unit cap, slots
+
+**Ready**:
+A **Player**'s signal that their **Force**, or later their **Deployment**, is final. A player may un-Ready and edit until the last player readies; then everything is revealed together.
+_Avoid_: Done, locked in, confirmed
+
 **Deployment**:
 The step after the **Draft** in which every **Player** secretly places each piece of their **Force** on a **Cell** of their **Home Side**, with all arrangements revealed together.
 _Avoid_: Setup, placement phase, arrangement

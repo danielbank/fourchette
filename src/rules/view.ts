@@ -26,8 +26,13 @@ function gameView(state: GameState, viewer: PlayerId): GameView | null {
   for (const [cell, piece] of Object.entries(game.pieces)) {
     pieces[cell] = pieceView(board, cell, piece, open || piece.owner === seat);
   }
+  // A Force is its Player's secret until the Draft ends and all are revealed together.
+  const forces = game.draft.forces.map((f, s) =>
+    state.phase === 'draft' && s !== seat ? null : f,
+  );
   return {
     ...game,
+    draft: { ...game.draft, forces },
     pieces,
     yourSeat: seat === -1 ? null : seat,
     moves: seat === game.turn ? legalMoves(state) : [],

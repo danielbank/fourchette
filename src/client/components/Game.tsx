@@ -2,14 +2,10 @@ import { createBoard } from '../../rules/index.ts';
 import type { GameView, Player, PlayerView } from '../../rules/index.ts';
 import { send } from '../socket.ts';
 import { Board } from './board/Board.tsx';
+import { seated } from './seated.ts';
 import css from './Game.module.css';
 
 const NAMES = new Intl.ListFormat('en', { type: 'conjunction' });
-
-/** Players in seat order. */
-function seated(view: PlayerView, game: GameView): Player[] {
-  return game.seats.map((id) => view.players.find((p) => p.id === id)!);
-}
 
 export function Game({ view, game }: { view: PlayerView; game: GameView }) {
   const players = seated(view, game);
