@@ -7,4 +7,5 @@ export { lanePath, laneOf, movesFrom, PROMOTIONS } from './movement.ts';
 export { legalMoves } from './play.ts';
 export type { Board, Cell, CellId, Lane, Seat } from './board.ts';
 export type { Move, Piece, PieceType, Position } from './movement.ts';
+export { COSTS } from './costs.ts';
 export * from './types.ts';

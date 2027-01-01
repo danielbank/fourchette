@@ -10,16 +10,6 @@ export type Colour = (typeof COLOURS)[number];
 export const MAX_PLAYERS = 6;
 export const MAX_NAME_LENGTH = 16;
 
-/** What each piece costs in the Draft, and scores when captured in Body Count. */
-export const COSTS: Record<PieceType, number> = {
-  pawn: 1,
-  knight: 3,
-  bishop: 3,
-  rook: 5,
-  queen: 9,
-  king: 5,
-};
-
 export interface Player {
   id: PlayerId;
   name: string;
@@ -79,7 +69,7 @@ export type Action =
   /** The host starts the game. */
   | { type: 'start' }
   /** A pawn's first move names its Target; a move onto the Target's Back Row names the promotion. */
-  | { type: 'move'; from: CellId; to: CellId; target?: Seat; promote?: PieceType }
+  | { type: 'move'; from: CellId; to: CellId; target?: Seat; zig?: 0 | 1; promote?: PieceType }
   /** The host takes the table back to the lobby after a game. */
   | { type: 'toLobby' };
 

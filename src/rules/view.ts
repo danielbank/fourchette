@@ -1,5 +1,5 @@
-import type { Board, CellId, Seat } from './board.ts';
-import type { Piece } from './movement.ts';
+import type { Board, CellId } from './board.ts';
+import { laneOf, type Piece } from './movement.ts';
 import { boardOf, legalMoves, startBlocked } from './play.ts';
 import type { GameState, GameView, PieceView, PlayerId, PlayerView } from './types.ts';
 
@@ -40,17 +40,8 @@ function gameView(state: GameState, viewer: PlayerId): GameView | null {
  */
 function pieceView(board: Board, cell: CellId, piece: Piece, showTarget: boolean): PieceView {
   if (piece.type !== 'pawn') return piece;
-  const straight = board.seatAngle(piece.owner);
-  const facing =
-    piece.target === undefined
-      ? straight
-      : board.pawnFacing(cell, laneOfPawn(piece.owner, piece.target, piece.turned));
+  const lane = laneOf(piece);
+  const facing = lane ? board.pawnFacing(cell, lane) : board.seatAngle(piece.owner);
   if (showTarget) return { ...piece, facing };
   return { type: 'pawn', owner: piece.owner, facing };
 }
-
-const laneOfPawn = (owner: Seat, target: Seat, turned?: boolean) => ({
-  owner,
-  target,
-  turned: turned ?? false,
-});

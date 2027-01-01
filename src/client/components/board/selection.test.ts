@@ -24,11 +24,31 @@ describe('Selecting a move on the board', () => {
   it('an unsteered pawn with several Lanes shows no cells until a Lane is picked', () => {
     const moves = [1, 2, 3].flatMap((target) => [step('b', { target }), step('c', { target })]);
     const before = selection(moves, 'a', null);
-    expect(before).toMatchObject({ steering: true, targets: [1, 2, 3], lane: null });
+    expect(before).toMatchObject({ steering: true, lane: null });
+    expect(before.lanes.map((l) => l.target)).toEqual([1, 2, 3]);
     expect(before.reach.size).toBe(0);
-    const after = selection(moves, 'a', 3);
-    expect(after.lane).toBe(3);
+    const after = selection(moves, 'a', '3');
+    expect(after.lane).toEqual({ key: '3', target: 3 });
     expect(after.reach.get('b')).toEqual([step('b', { target: 3 })]);
+  });
+
+  it('the two forms of an alternating Lane are picked apart, though they share a Target', () => {
+    const moves = [
+      step('b', { target: 1 }),
+      step('b', { target: 3, zig: 0 }),
+      step('d', { target: 3, zig: 0 }),
+      step('c', { target: 3, zig: 1 }),
+      step('d', { target: 3, zig: 1 }),
+    ];
+    const s = selection(moves, 'a', null);
+    expect(s.lanes).toEqual([
+      { key: '1', target: 1 },
+      { key: '3:0', target: 3, zig: 0 },
+      { key: '3:1', target: 3, zig: 1 },
+    ]);
+    const right = selection(moves, 'a', '3:1');
+    expect([...right.reach.keys()]).toEqual(['c', 'd']);
+    expect(right.reach.get('d')).toEqual([step('d', { target: 3, zig: 1 })]);
   });
 
   it('a pawn with a single Lane needs no picking', () => {
@@ -39,7 +59,7 @@ describe('Selecting a move on the board', () => {
 
   it('a Lane picked for another pawn does not carry over', () => {
     const moves = [1, 2].map((target) => step('b', { target }));
-    expect(selection(moves, 'a', 3).lane).toBeNull();
+    expect(selection(moves, 'a', '3').lane).toBeNull();
   });
 
   it('a promotion offers several moves to one cell', () => {

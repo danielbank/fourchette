@@ -2,31 +2,23 @@
 import type { Board, Seat } from './board.ts';
 import { createBoard } from './boards.ts';
 import { RuleError } from './errors.ts';
-import { movesFrom, type Move, type Piece, type PieceType } from './movement.ts';
+import { laneOf, movesFrom, pawnOn, type Move, type Piece, type PieceType } from './movement.ts';
 import { pick, shuffle } from './rng.ts';
-import { COSTS } from './types.ts';
 import type { Game, GameState, PlayerId, Standing } from './types.ts';
 
-/** The fixed force each Player gets until there is a Draft: a chess set, in chess order. */
-const BACK_ROW: PieceType[] = [
-  'rook',
-  'knight',
-  'bishop',
-  'queen',
-  'king',
-  'bishop',
-  'knight',
-  'rook',
-];
-
-/** Player counts a game can be started with so far. */
-const PLAYABLE = [2, 4];
+/**
+ * The fixed force each Player gets until there is a Draft: a Back Row by the size of the home
+ * (a chess set where it fits), with pawns on every cell in front.
+ */
+const BACK_ROWS: Record<number, PieceType[]> = {
+  8: ['rook', 'knight', 'bishop', 'queen', 'king', 'bishop', 'knight', 'rook'],
+  7: ['rook', 'knight', 'bishop', 'king', 'bishop', 'knight', 'rook'],
+  5: ['knight', 'bishop', 'king', 'bishop', 'knight'],
+};
 
 /** Why the host cannot start yet, or null if they can. */
 export function startBlocked(g: GameState): string | null {
   if (g.players.length < 2) return 'Two Players are needed to start';
-  if (!PLAYABLE.includes(g.players.length))
-    return `Games for ${g.players.length} Players are not built yet`;
   return null;
 }
 
@@ -59,8 +51,10 @@ export function start(g: GameState, actor: PlayerId): void {
     ranking: null,
   };
   seats.forEach((_, seat) => {
-    board.homeCells(seat).forEach((cell, i) => {
-      game.pieces[cell] = { type: BACK_ROW[i] ?? 'pawn', owner: seat };
+    const home = board.homeCells(seat).map((id) => board.cell(id)!);
+    const backRow = BACK_ROWS[home.filter((c) => c.backRow).length] ?? [];
+    home.forEach((cell, i) => {
+      game.pieces[cell.id] = { type: (cell.backRow && backRow[i]) || 'pawn', owner: seat };
     });
   });
   g.game = game;
@@ -84,7 +78,7 @@ export function legalMoves(g: GameState): Move[] {
   return moves;
 }
 
-export type MoveChoice = Pick<Move, 'from' | 'to' | 'target' | 'promote'>;
+export type MoveChoice = Pick<Move, 'from' | 'to' | 'target' | 'zig' | 'promote'>;
 
 /**
  * The legal move a Player means. A pawn's first move must name its Target, and a promotion
@@ -93,15 +87,16 @@ export type MoveChoice = Pick<Move, 'from' | 'to' | 'target' | 'promote'>;
 function chosenMove(g: GameState, choice: MoveChoice): Move {
   let options = legalMoves(g).filter((m) => m.from === choice.from && m.to === choice.to);
   if (options.length === 0) throw new RuleError('That move is not legal');
-  for (const key of ['target', 'promote'] as const) {
+  const ASK = {
+    target: 'Choose a Target for the pawn',
+    zig: 'Choose which step the pawn takes first',
+    promote: 'Choose a piece for the pawn to promote to',
+  };
+  for (const key of ['target', 'zig', 'promote'] as const) {
     if (choice[key] !== undefined) {
       options = options.filter((m) => m[key] === choice[key]);
     } else if (new Set(options.map((m) => m[key])).size > 1) {
-      throw new RuleError(
-        key === 'target'
-          ? 'Choose a Target for the pawn'
-          : 'Choose a piece for the pawn to promote to',
-      );
+      throw new RuleError(ASK[key]);
     }
   }
   const chosen = options[0];
@@ -119,7 +114,7 @@ export function move(g: GameState, actor: PlayerId, choice: MoveChoice): void {
   const piece = game.pieces[from]!;
   const taken = game.pieces[to];
   // Body Count: a capture scores the captured piece's cost.
-  if (taken) game.scores[game.turn]! += COSTS[taken.type];
+  if (taken) game.scores[game.turn]! += boardOf(g).costs[taken.type];
   delete game.pieces[from];
   game.pieces[to] = moved(boardOf(g), piece, chosen);
   game.lastMove = { from, to };
@@ -131,11 +126,12 @@ export function move(g: GameState, actor: PlayerId, choice: MoveChoice): void {
 function moved(board: Board, piece: Piece, chosen: Move): Piece {
   if (piece.type !== 'pawn') return piece;
   if (chosen.promote) return { type: chosen.promote, owner: piece.owner };
-  const target = piece.target ?? chosen.target!;
-  const lane = { owner: piece.owner, target, turned: piece.turned ?? false };
-  const pawn: Piece = { type: 'pawn', owner: piece.owner, target };
-  if (board.laneAt(chosen.to, lane).turned) pawn.turned = true;
-  return pawn;
+  const lane =
+    laneOf(piece) ??
+    board
+      .lanes(piece.owner)
+      .find((l) => l.target === chosen.target && (l.zig ?? null) === (chosen.zig ?? null))!;
+  return pawnOn(board.advance(chosen.from, chosen.to, lane));
 }
 
 /** Outside Classic Chess, a Player with no pieces left is Eliminated. */

@@ -54,14 +54,6 @@ describe('Seating', () => {
     expect(game!.pieces[sq(10, 13)]).toMatchObject({ type: 'rook', owner: 2 });
     expect(game!.pieces[sq(13, 3)]).toMatchObject({ type: 'rook', owner: 3 });
   });
-
-  it('three, five and six Players cannot start until their board is built', () => {
-    let g = newGame();
-    for (let i = 0; i < 3; i++) {
-      g = act(g, [`p${i}`, { type: 'join', name: `P${i}`, colour: COLOURS[i]! }]);
-    }
-    expect(() => applyAction(g, 'p0', { type: 'start' })).toThrow(/not built/i);
-  });
 });
 
 describe('Turn order', () => {

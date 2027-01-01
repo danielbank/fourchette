@@ -5,6 +5,8 @@
 
 export type CellId = string;
 
+export type PieceType = 'pawn' | 'knight' | 'bishop' | 'rook' | 'queen' | 'king';
+
 /** A Player's place at the board, counted clockwise from 0. */
 export type Seat = number;
 
@@ -22,14 +24,17 @@ export interface Cell {
 }
 
 /**
- * The path a pawn follows: whose pawn it is, whose Home Side it is travelling to, and whether
- * it has made its turn toward that side yet. Lanes cross, so a cell alone does not say which
- * way a pawn on it is going.
+ * The path a pawn follows, and where the pawn is on it: whose pawn it is, whose Home Side it is
+ * travelling to, whether it has made its turn toward that side yet, and, on a Lane of
+ * alternating steps, which side its next step goes to. Lanes cross, so a cell alone does not
+ * say which way a pawn on it is going.
  */
 export interface Lane {
   owner: Seat;
   target: Seat;
   turned?: boolean;
+  /** On the hexagon board's Lane to the opposite side: 0 if the next step is to the left, 1 to the right. */
+  zig?: 0 | 1;
 }
 
 export interface Board {
@@ -39,6 +44,8 @@ export interface Board {
   /** How many headings a rook has, and a bishop: four on squares, six on hexagons. */
   readonly rookHeadings: number;
   readonly bishopHeadings: number;
+  /** What each piece costs in the Draft on this board. */
+  readonly costs: Readonly<Record<PieceType, number>>;
   /** The corners of every cell, as offsets from its centre, for drawing. */
   readonly cellCorners: readonly (readonly [number, number])[];
   cell(id: CellId): Cell | undefined;
@@ -52,10 +59,10 @@ export interface Board {
   bishopStep(from: CellId, heading: number): CellId | null;
   /** The cells a knight on this cell can land on. */
   knightCells(from: CellId): CellId[];
-  /** The Lanes a pawn of this seat may be steered onto. */
+  /** The Lanes a pawn of this seat may be steered onto, each as it stands before the first move. */
   lanes(owner: Seat): Lane[];
-  /** The Lane as it stands for a pawn on this cell: turned, if the cell is at or past its turn. */
-  laneAt(at: CellId, lane: Lane): Lane;
+  /** The Lane as it stands once its pawn has moved from one cell to another, by a step or a capture. */
+  advance(from: CellId, to: CellId, lane: Lane): Lane;
   /** The next cell along a pawn's Lane, or null where the Lane ends. */
   pawnStep(from: CellId, lane: Lane): CellId | null;
   /** The cells a pawn on this cell of its Lane captures on. */
