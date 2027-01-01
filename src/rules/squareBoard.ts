@@ -1,5 +1,6 @@
 /** Square cells: the 8×8 board for two Players and the 14×14 board with its corners missing for four. */
 import type { Board, Cell, CellId, Lane, Seat } from './board.ts';
+import { COSTS } from './costs.ts';
 
 /** Seat 0's forward, then each next seat's, clockwise. Seat 0 sits at the bottom, at row 0. */
 const ROOK = [
@@ -138,6 +139,7 @@ function squareBoard(players: number, width: number, corner: number, sides: 2 | 
     cells,
     rookHeadings: 4,
     bishopHeadings: 4,
+    costs: COSTS,
     cellCorners: [
       [-0.5, -0.5],
       [0.5, -0.5],
@@ -154,8 +156,8 @@ function squareBoard(players: number, width: number, corner: number, sides: 2 | 
       Array.from({ length: players }, (_, target) => ({ owner, target })).filter(
         (lane) => lane.target !== owner,
       ),
-    laneAt: (cell, lane) => {
-      const facing = pawn(cell, lane)?.facing ?? 'up';
+    advance: (_from, to, lane) => {
+      const facing = pawn(to, lane)?.facing ?? 'up';
       return facing === 'up' ? lane : { ...lane, turned: true };
     },
     pawnStep: (from, lane) => {

@@ -1,7 +1,7 @@
 /** How the pieces move. Written against the board interface only: no cell shape is assumed. */
-import type { Board, CellId, Lane, Seat } from './board.ts';
+import type { Board, CellId, Lane, PieceType, Seat } from './board.ts';
 
-export type PieceType = 'pawn' | 'knight' | 'bishop' | 'rook' | 'queen' | 'king';
+export type { PieceType };
 
 export interface Piece {
   type: PieceType;
@@ -14,6 +14,8 @@ export interface Piece {
   target?: Seat;
   /** Set once a pawn has made the turn on its Lane toward its Target. */
   turned?: true;
+  /** On a Lane of alternating steps: the side the pawn's next step goes to. */
+  zig?: 0 | 1;
 }
 
 /** What a pawn may promote to on its Target's Back Row. */
@@ -31,6 +33,8 @@ export interface Move {
   capture: boolean;
   /** On a pawn's first move: the Target this move commits it to. */
   target?: Seat;
+  /** On a first move onto a Lane of alternating steps: which side the first step goes to. */
+  zig?: 0 | 1;
   /** On a pawn's move onto its Target's Back Row: the piece it becomes. */
   promote?: PieceType;
 }
@@ -38,7 +42,17 @@ export interface Move {
 /** The Lane a steered pawn is on, or undefined for a pawn that has not made its first move. */
 export function laneOf(piece: Piece): Lane | undefined {
   if (piece.type !== 'pawn' || piece.target === undefined) return undefined;
-  return { owner: piece.owner, target: piece.target, turned: piece.turned ?? false };
+  const lane: Lane = { owner: piece.owner, target: piece.target, turned: piece.turned ?? false };
+  if (piece.zig !== undefined) lane.zig = piece.zig;
+  return lane;
+}
+
+/** A pawn standing on its Lane as the Lane now stands. */
+export function pawnOn(lane: Lane): Piece {
+  const pawn: Piece = { type: 'pawn', owner: lane.owner, target: lane.target };
+  if (lane.turned) pawn.turned = true;
+  if (lane.zig !== undefined) pawn.zig = lane.zig;
+  return pawn;
 }
 
 /** The cells of a Lane from a cell to where it ends, were nothing in the way. */
@@ -48,10 +62,10 @@ export function lanePath(board: Board, from: CellId, lane: Lane): CellId[] {
   let heading = lane;
   // A Lane never revisits a cell, so the board's size bounds the walk.
   for (let i = 0; i < board.cells.length; i++) {
-    heading = board.laneAt(at, heading);
     const next = board.pawnStep(at, heading);
     if (next === null) break;
     path.push(next);
+    heading = board.advance(at, next, heading);
     at = next;
   }
   return path;
@@ -115,19 +129,19 @@ export function movesFrom(board: Board, position: Position, from: CellId): Move[
               to,
               capture,
               ...(steered ? {} : { target: lane.target }),
+              ...(steered || lane.zig === undefined ? {} : { zig: lane.zig }),
               ...(promote ? { promote } : {}),
             });
           }
         };
-        const here = board.laneAt(from, lane);
-        const one = board.pawnStep(from, here);
+        const one = board.pawnStep(from, lane);
         if (one !== null && !position.pieces[one]) {
           arrive(one, false);
           // The double step: only as the first move, along the Lane.
-          const two = steered ? null : board.pawnStep(one, board.laneAt(one, here));
+          const two = steered ? null : board.pawnStep(one, board.advance(from, one, lane));
           if (two !== null && !position.pieces[two]) arrive(two, false);
         }
-        for (const to of board.pawnCaptures(from, here)) {
+        for (const to of board.pawnCaptures(from, lane)) {
           const there = position.pieces[to];
           if (there && there.owner !== piece.owner) arrive(to, true);
         }

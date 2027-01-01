@@ -42,8 +42,10 @@ async function playOut(devices: TestClient[]) {
     const { device, view } = await mover(devices);
     const moves = view.game!.moves;
     const choice = moves.find((m: Move) => !m.capture) ?? moves[0]!;
-    const { from, to, target, promote } = choice;
-    expect(await device.act({ type: 'move', from, to, target, promote })).toEqual({ ok: true });
+    const { from, to, target, zig, promote } = choice;
+    expect(await device.act({ type: 'move', from, to, target, zig, promote })).toEqual({
+      ok: true,
+    });
   }
   return Promise.all(devices.map((d) => d.view((v) => v.phase === 'ended')));
 }
@@ -122,5 +124,48 @@ describe('Four devices playing Body Count', () => {
       await server.close();
     }
     expect(draws.size).toBeGreaterThan(1);
+  });
+});
+
+describe.each([
+  [3, 15],
+  [5, 9],
+  [6, 9],
+])('%i devices playing Body Count on the hexagon board', (players, force) => {
+  it('each device is dealt its own seat and force', async () => {
+    const devices = await table(players);
+    expect(await devices[0]!.act({ type: 'start' })).toEqual({ ok: true });
+    const views = await Promise.all(devices.map((d) => d.view(inPlay)));
+    expect(views.map((v) => v.game!.yourSeat).sort()).toEqual(
+      Array.from({ length: players }, (_, seat) => seat),
+    );
+    expect(Object.keys(views[0]!.game!.pieces)).toHaveLength(players * force);
+  });
+
+  it('a full game runs to the round limit, every device ending on the same ranking', async () => {
+    const devices = await table(players);
+    await devices[0]!.act({ type: 'start' });
+    const ends = await playOut(devices);
+    expect(ends[0]!.game?.round).toBe(25);
+    expect(ends[0]!.game?.ranking).toHaveLength(players);
+    for (const end of ends) expect(end.game?.ranking).toEqual(ends[0]!.game?.ranking);
+  });
+
+  it('a steered pawn’s Lane reaches its owner’s device and no other', async () => {
+    const devices = await table(players);
+    await devices[0]!.act({ type: 'start' });
+    await Promise.all(devices.map((d) => d.view(inPlay)));
+    const { device, view } = await mover(devices);
+    // The last Lane offered: at five and six Players it can be an alternating one.
+    const { from, to, target, zig } = view
+      .game!.moves.filter((m) => m.target !== undefined)
+      .at(-1)!;
+    expect(await device.act({ type: 'move', from, to, target, zig })).toEqual({ ok: true });
+    for (const d of devices) {
+      const after = await d.view((v) => v.game?.lastMove?.to === to);
+      const pawn = after.game!.pieces[to]!;
+      if (d === device) expect(pawn.target).toBe(target);
+      else expect(Object.keys(pawn).sort()).toEqual(['facing', 'owner', 'type']);
+    }
   });
 });

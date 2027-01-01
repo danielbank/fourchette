@@ -32,8 +32,8 @@ export function Game({ view, game }: { view: PlayerView; game: GameView }) {
             viewFrom={game.yourSeat ?? 0}
             moves={over ? [] : game.moves}
             lastMove={game.lastMove}
-            onMove={({ from, to, target, promote }) =>
-              void send({ type: 'move', from, to, target, promote })
+            onMove={({ from, to, target, zig, promote }) =>
+              void send({ type: 'move', from, to, target, zig, promote })
             }
           />
         </div>

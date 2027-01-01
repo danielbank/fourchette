@@ -10,7 +10,7 @@ import type {
   Seat,
 } from '../../../rules/index.ts';
 import { PieceShape } from './PieceShapes.tsx';
-import { selection } from './selection.ts';
+import { selection, type LaneChoice } from './selection.ts';
 import css from './Board.module.css';
 
 interface SeatLook {
@@ -55,9 +55,9 @@ const pathPoints = (board: BoardShape, path: CellId[]) =>
 
 export function Board({ board, pieces, seats, viewFrom, moves, lastMove, onMove }: Props) {
   const [picked, setPicked] = useState<CellId | null>(null);
-  const [steer, setSteer] = useState<Seat | null>(null);
+  const [steer, setSteer] = useState<string | null>(null);
   const [promoting, setPromoting] = useState<CellId | null>(null);
-  const { selected, targets, steering, lane, reach, movable } = selection(moves, picked, steer);
+  const { selected, lanes, steering, lane, reach, movable } = selection(moves, picked, steer);
   const promotions = (promoting !== null && reach.get(promoting)) || [];
 
   const turn = board.seatAngle(viewFrom);
@@ -113,7 +113,7 @@ export function Board({ board, pieces, seats, viewFrom, moves, lastMove, onMove 
               board={board}
               from={selected}
               owner={viewFrom}
-              targets={targets}
+              lanes={lanes}
               lane={lane}
               seats={seats}
               onSteer={setSteer}
@@ -263,34 +263,38 @@ interface ChoicesProps {
   board: BoardShape;
   from: CellId;
   owner: Seat;
-  targets: Seat[];
-  lane: Seat | null;
+  lanes: LaneChoice[];
+  lane: LaneChoice | null;
   seats: SeatLook[];
-  onSteer(target: Seat): void;
+  onSteer(key: string): void;
 }
 
+/** An alternating Lane comes in two forms, told apart by the step taken first. */
+const FIRST_STEP = [', stepping left first', ', stepping right first'];
+
 /** The Lane picker: each Lane open to the pawn, drawn in its Target's colour, to be tapped. */
-function LaneChoices({ board, from, owner, targets, lane, seats, onSteer }: ChoicesProps) {
-  return targets.map((target) => {
-    const path = lanePath(board, from, { owner, target });
+function LaneChoices({ board, from, owner, lanes, lane, seats, onSteer }: ChoicesProps) {
+  return lanes.map(({ key, target, zig }) => {
+    const path = lanePath(board, from, { owner, target, zig });
     const end = board.cell(path.at(-1) ?? from);
     return (
       <g
-        key={target}
+        key={key}
         className={[
           css.choice,
-          lane === target ? css.choiceOn : '',
+          lane?.key === key ? css.choiceOn : '',
           lane === null ? '' : css.picked,
         ].join(' ')}
         style={colourOf(seats[target])}
         role="button"
         tabIndex={0}
-        aria-label={`Steer this pawn at ${seats[target]?.name}`}
-        aria-pressed={lane === target}
+        aria-label={`Steer this pawn at ${seats[target]?.name}${zig === undefined ? '' : FIRST_STEP[zig]}`}
+        aria-pressed={lane?.key === key}
         data-testid="lane-choice"
         data-target={target}
-        onClick={() => onSteer(target)}
-        onKeyDown={onPress(() => onSteer(target))}
+        data-lane={key}
+        onClick={() => onSteer(key)}
+        onKeyDown={onPress(() => onSteer(key))}
       >
         <polyline className={css.choiceHit} points={pathPoints(board, path)} />
         <polyline className={css.choiceLine} points={pathPoints(board, path)} />
