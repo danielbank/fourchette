@@ -1,6 +1,7 @@
 /** Starting a game, taking turns, scoring and ending. */
 import type { Board, Seat } from './board.ts';
 import { createBoard } from './boards.ts';
+import { openDeployment } from './deploy.ts';
 import { openDraft } from './draft.ts';
 import { RuleError } from './errors.ts';
 import { laneOf, movesFrom, pawnOn, type Move, type Piece } from './movement.ts';
@@ -33,6 +34,7 @@ export function start(g: GameState, actor: PlayerId): void {
     seats,
     pieces: {},
     draft: openDraft(g, seats),
+    deploy: openDeployment(seats),
     turn: first,
     first,
     round: 1,

@@ -1,0 +1,303 @@
+.deploy {
+  height: 100dvh;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 380px;
+  grid-template-rows: auto minmax(0, 1fr);
+  overflow: hidden;
+  background: var(--panel);
+}
+/* The tray and the board share pointer handling, and sit in the page's grid as if separate. */
+.table {
+  display: contents;
+}
+.play {
+  grid-column: 1;
+  grid-row: 1 / -1;
+  background: var(--paper);
+  border-right: 1px solid var(--line);
+  padding: 20px;
+  display: grid;
+  place-items: center;
+  min-height: 0;
+  min-width: 0;
+  container-type: size;
+}
+.boardwrap {
+  width: min(100cqw, 100cqh);
+  aspect-ratio: 1;
+  /* Pieces are dragged here, so a touch must not scroll the page. */
+  touch-action: none;
+}
+.rail,
+.seats {
+  grid-column: 2;
+  padding: 0 24px;
+  min-height: 0;
+}
+.rail {
+  padding-top: 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+.seats {
+  padding-top: 22px;
+  padding-bottom: 28px;
+  overflow-y: auto;
+}
+.rail h1 {
+  font-size: 1.7rem;
+}
+.meta {
+  color: var(--ink-dim);
+  font-size: 0.9rem;
+  margin-top: 6px;
+}
+.sub {
+  font-size: 1.15rem;
+  margin: 0;
+}
+.tray {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.kinds {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.kind {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 56px;
+  padding: 4px 12px 4px 6px;
+  border: 1.5px solid var(--line);
+  border-radius: 12px;
+  background: #fff;
+  cursor: pointer;
+}
+.kind[aria-pressed='true'] {
+  border-color: var(--ink);
+  box-shadow: 0 0 0 2px var(--ink);
+}
+.kind:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.kind .piece {
+  width: 44px;
+  height: 44px;
+}
+.count {
+  font-family: var(--serif);
+  font-size: 1.2rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.empty {
+  margin: 0;
+  min-height: 56px;
+  display: flex;
+  align-items: center;
+  padding: 0 14px;
+  border: 1.5px dashed var(--line);
+  border-radius: 12px;
+  color: var(--ink-dim);
+  font-weight: 500;
+}
+.piece {
+  display: block;
+}
+.piece :global(.sil) {
+  fill: var(--pc);
+  stroke: var(--ink);
+  stroke-width: 5;
+  stroke-linejoin: round;
+  paint-order: stroke;
+}
+.ghost {
+  position: fixed;
+  width: 64px;
+  height: 64px;
+  transform: translate(-50%, -60%);
+  pointer-events: none;
+  z-index: 10;
+  filter: drop-shadow(0 6px 8px rgba(74, 46, 20, 0.4));
+}
+.spot {
+  fill: var(--ink);
+  opacity: 0.4;
+  pointer-events: none;
+}
+.primary,
+.secondary {
+  border-radius: 999px;
+  padding: 12px 20px;
+  font-weight: 700;
+  cursor: pointer;
+  min-height: 48px;
+}
+.primary {
+  background: var(--ink);
+  color: var(--paper);
+  border: 0;
+}
+.primary:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.secondary {
+  background: #fff;
+  border: 1.5px solid var(--ink);
+}
+.kind:focus-visible,
+.primary:focus-visible,
+.secondary:focus-visible {
+  outline: 3px solid var(--hill);
+  outline-offset: 2px;
+}
+.note {
+  font-size: 0.82rem;
+  color: var(--ink-dim);
+  line-height: 1.45;
+  margin: 0;
+}
+.seats ol {
+  list-style: none;
+  margin: 10px 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.seats li {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: #fff;
+  box-shadow: 0 1px 0 var(--line);
+}
+.who {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 500;
+}
+.swatch {
+  width: 0.8em;
+  height: 0.8em;
+  border-radius: 50%;
+  flex: none;
+  background: var(--pc);
+  outline: 1.5px solid var(--ink);
+}
+.name {
+  overflow-wrap: anywhere;
+}
+.tag {
+  font-size: 0.72rem;
+  color: var(--ink-dim);
+  white-space: nowrap;
+}
+.ready,
+.busy {
+  margin-left: auto;
+  font-size: 0.78rem;
+  font-weight: 700;
+  border-radius: 999px;
+  padding: 2px 10px;
+  white-space: nowrap;
+}
+.ready {
+  background: var(--ink);
+  color: var(--paper);
+}
+.busy {
+  color: var(--ink-dim);
+  border: 1px dashed var(--ink-dim);
+}
+.force {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  font-family: var(--serif);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.bought {
+  display: inline-flex;
+  align-items: center;
+}
+.bought .piece {
+  width: 26px;
+  height: 26px;
+}
+@media (max-width: 700px) {
+  .deploy {
+    height: auto;
+    min-height: 100dvh;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: none;
+    align-content: start;
+    overflow: visible;
+  }
+  .play,
+  .rail,
+  .seats {
+    grid-column: 1;
+    grid-row: auto;
+  }
+  .rail {
+    padding: 14px 14px 12px;
+    gap: 10px;
+  }
+  .rail h1 {
+    font-size: 1.4rem;
+  }
+  .tray {
+    gap: 8px;
+  }
+  /* One row whatever is left in the tray, so the board below never moves under a finger. */
+  .kinds {
+    flex-wrap: nowrap;
+    gap: 6px;
+    overflow-x: auto;
+    padding: 3px;
+    margin: -3px;
+  }
+  .kind {
+    min-height: 48px;
+    padding: 2px 8px 2px 2px;
+  }
+  .kind .piece {
+    width: 36px;
+    height: 36px;
+  }
+  .count {
+    font-size: 1.05rem;
+  }
+  .empty {
+    min-height: 48px;
+  }
+  .play {
+    border-right: 0;
+    border-top: 1px solid var(--line);
+    border-bottom: 1px solid var(--line);
+    padding: 10px;
+    container-type: inline-size;
+  }
+  .boardwrap {
+    width: 100cqw;
+  }
+  .seats {
+    padding: 14px;
+    overflow: visible;
+  }
+}

@@ -1,3 +1,4 @@
+import { deploy, deployReady } from './deploy.ts';
 import { draft, ready } from './draft.ts';
 import { RuleError } from './errors.ts';
 import { move, start, toLobby } from './play.ts';
@@ -17,8 +18,12 @@ export function applyAction(state: GameState, actor: PlayerId, action: Action): 
     case 'draft':
       draft(g, actor, action.force);
       break;
+    case 'deploy':
+      deploy(g, actor, action.cells);
+      break;
     case 'ready':
-      ready(g, actor, action.ready);
+      if (g.phase === 'deploy') deployReady(g, actor, action.ready);
+      else ready(g, actor, action.ready);
       break;
     case 'move':
       move(g, actor, action);

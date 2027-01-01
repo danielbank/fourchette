@@ -1,5 +1,11 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { COLOURS, type Move, type PlayerView } from '../rules/index.ts';
+import {
+  autoDeployment,
+  COLOURS,
+  createBoard,
+  type Move,
+  type PlayerView,
+} from '../rules/index.ts';
 import { startServer, type RunningServer } from './app.ts';
 import { connect, type TestClient } from './testing.ts';
 
@@ -29,12 +35,21 @@ const inDraft = (v: PlayerView) => v.phase === 'draft';
 /** A Force that fits every board's Budget and home: 7 pieces. */
 const FORCE = { king: 1, knight: 2, pawn: 4 };
 
-/** The host starts, and every device drafts the same Force and readies. */
+const inDeployment = (v: PlayerView) => v.phase === 'deploy';
+
+/** The host starts, and every device drafts the same Force, deploys it and readies. */
 async function begin(devices: TestClient[]) {
   expect(await devices[0]!.act({ type: 'start' })).toEqual({ ok: true });
   for (const d of devices) {
     await d.view(inDraft);
     expect(await d.act({ type: 'draft', force: FORCE })).toEqual({ ok: true });
+    expect(await d.act({ type: 'ready', ready: true })).toEqual({ ok: true });
+  }
+  for (const d of devices) {
+    const { game } = await d.view(inDeployment);
+    const seat = game!.yourSeat!;
+    const cells = autoDeployment(createBoard(devices.length), seat, game!.draft.forces[seat]!);
+    expect(await d.act({ type: 'deploy', cells })).toEqual({ ok: true });
     expect(await d.act({ type: 'ready', ready: true })).toEqual({ ok: true });
   }
   return Promise.all(devices.map((d) => d.view(inPlay)));
@@ -98,10 +113,43 @@ describe('Two devices playing Body Count', () => {
     expect(await host!.act({ type: 'ready', ready: true })).toEqual({ ok: true });
     expect(await guest!.act({ type: 'draft', force: { pawn: 3 } })).toEqual({ ok: true });
     expect(await guest!.act({ type: 'ready', ready: true })).toEqual({ ok: true });
-    const open = (await guest!.view(inPlay)).game!;
+    const open = (await guest!.view(inDeployment)).game!;
     expect(open.draft.forces[seat]).toMatchObject({ rook: 2, queen: 0 });
     expect(open.draft.forces[1 - seat]).toMatchObject({ pawn: 3 });
-    expect(Object.keys(open.pieces)).toHaveLength(5);
+    expect(open.pieces).toEqual({});
+  });
+
+  it('a device is never sent another Player’s arrangement before the reveal', async () => {
+    const [host, guest] = await table(2);
+    await host!.act({ type: 'start' });
+    for (const d of [host!, guest!]) {
+      await d.view(inDraft);
+      await d.act({ type: 'draft', force: { king: 1, pawn: 1 } });
+      await d.act({ type: 'ready', ready: true });
+    }
+    const seat = (await host!.view(inDeployment)).game!.yourSeat!;
+    const home = createBoard(2).homeCells(seat);
+    const cells = { [home[0]!]: 'pawn', [home[9]!]: 'king' } as const;
+    expect(await host!.act({ type: 'ready', ready: true })).toMatchObject({ ok: false });
+    expect(await host!.act({ type: 'deploy', cells })).toEqual({ ok: true });
+    expect(await host!.act({ type: 'ready', ready: true })).toEqual({ ok: true });
+    const seen = (await guest!.view((v) => v.game?.deploy.ready[seat] === true)).game!;
+    expect(seen.deploy.placed[seat]).toBeNull();
+    expect(seen.pieces).toEqual({});
+
+    const theirs = createBoard(2).homeCells(1 - seat);
+    expect(await guest!.act({ type: 'deploy', cells: { [home[1]!]: 'king' } })).toMatchObject({
+      ok: false,
+    });
+    await guest!.act({ type: 'deploy', cells: { [theirs[3]!]: 'king', [theirs[4]!]: 'pawn' } });
+    await guest!.act({ type: 'ready', ready: true });
+    for (const d of [host!, guest!]) {
+      const { pieces } = (await d.view(inPlay)).game!;
+      expect(pieces[home[0]!]).toMatchObject({ type: 'pawn', owner: seat });
+      expect(pieces[home[9]!]).toMatchObject({ type: 'king', owner: seat });
+      expect(pieces[theirs[3]!]).toMatchObject({ type: 'king', owner: 1 - seat });
+      expect(Object.keys(pieces)).toHaveLength(4);
+    }
   });
 
   it('once every Player is Ready both devices see the board, and one may move', async () => {

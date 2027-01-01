@@ -16,7 +16,7 @@ export interface Player {
   colour: Colour;
 }
 
-export type Phase = 'lobby' | 'draft' | 'play' | 'ended';
+export type Phase = 'lobby' | 'draft' | 'deploy' | 'play' | 'ended';
 
 export interface Settings {
   /** The game ends after the last Player's turn of this Round. */
@@ -35,6 +35,16 @@ export interface Draft {
   budget: number;
   /** Each seat's Force so far. Private to its Player until every Player is Ready. */
   forces: Force[];
+  /** Which seats are Ready. Public. */
+  ready: boolean[];
+}
+
+/** Pieces of one Player's Force on cells of their home. */
+export type Arrangement = Record<CellId, PieceType>;
+
+export interface Deployment {
+  /** Each seat's arrangement so far. Private to its Player until every Player is Ready. */
+  placed: Arrangement[];
   /** Which seats are Ready. Public. */
   ready: boolean[];
 }
@@ -59,6 +69,8 @@ export interface Game {
   round: number;
   /** The Draft that opened this game; its Forces stay on show once revealed. */
   draft: Draft;
+  /** The Deployment that followed it. The board is empty until every Player is Ready. */
+  deploy: Deployment;
   /** Each seat's score. */
   scores: number[];
   /** Which seats are Eliminated. They keep their score and take no more turns. */
@@ -86,7 +98,12 @@ export type Action =
   | { type: 'start' }
   /** A Player sets their whole Force, within the Budget and the size of their home. */
   | { type: 'draft'; force: Partial<Force> }
-  /** Ready locks a Force and un-Ready opens it; the Draft ends when the last Player readies. */
+  /** A Player sets their whole arrangement so far: pieces of their Force on cells of their home. */
+  | { type: 'deploy'; cells: Arrangement }
+  /**
+   * Ready locks a Force or an arrangement and un-Ready opens it; the Draft and the Deployment
+   * each end when the last Player readies.
+   */
   | { type: 'ready'; ready: boolean }
   /** A pawn's first move names its Target; a move onto the Target's Back Row names the promotion. */
   | { type: 'move'; from: CellId; to: CellId; target?: Seat; zig?: 0 | 1; promote?: PieceType }
@@ -121,8 +138,14 @@ export interface DraftView extends Omit<Draft, 'forces'> {
   forces: (Force | null)[];
 }
 
-export interface GameView extends Omit<Game, 'pieces' | 'draft'> {
+export interface DeploymentView extends Omit<Deployment, 'placed'> {
+  /** The viewer's own arrangement; the others are null until all are revealed. */
+  placed: (Arrangement | null)[];
+}
+
+export interface GameView extends Omit<Game, 'pieces' | 'draft' | 'deploy'> {
   draft: DraftView;
+  deploy: DeploymentView;
   /** Other Players' pawns come without their Target until the game has ended. */
   pieces: Record<CellId, PieceView>;
   /** The viewer's seat, or null for a device that is only watching. */

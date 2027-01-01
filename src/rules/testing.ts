@@ -1,6 +1,7 @@
 /** Helpers for engine tests: tables and positions set up directly. */
 import { applyAction } from './apply.ts';
 import { createBoard } from './boards.ts';
+import { autoDeployment } from './deploy.ts';
 import type { Piece, PieceType } from './movement.ts';
 import { newGame } from './setup.ts';
 import { COLOURS } from './types.ts';
@@ -41,7 +42,7 @@ export function started(players: number, settings: Partial<Settings> = {}): Game
   const seats = g.players.map((p) => p.id);
   const board = createBoard(players);
   const pieces: Record<string, Piece> = {};
-  const draft = structuredClone(g.game!.draft);
+  const { draft, deploy } = structuredClone(g.game!);
   seats.forEach((_, seat) => {
     const home = board.homeCells(seat).map((id) => board.cell(id)!);
     const backRow = BACK_ROWS[home.filter((c) => c.backRow).length] ?? [];
@@ -49,10 +50,16 @@ export function started(players: number, settings: Partial<Settings> = {}): Game
       const type = (cell.backRow && backRow[i]) || 'pawn';
       pieces[cell.id] = { type, owner: seat };
       draft.forces[seat]![type] += 1;
+      deploy.placed[seat]![cell.id] = type;
     });
     draft.ready[seat] = true;
+    deploy.ready[seat] = true;
   });
-  return { ...g, phase: 'play', game: { ...g.game!, seats, first: 0, turn: 0, pieces, draft } };
+  return {
+    ...g,
+    phase: 'play',
+    game: { ...g.game!, seats, first: 0, turn: 0, pieces, draft, deploy },
+  };
 }
 
 export type Placed = Record<string, readonly [PieceType, number] | Piece>;
@@ -76,3 +83,13 @@ export const moveBy = (seat: number, from: string, to: string): [PlayerId, Actio
   `p${seat}`,
   { type: 'move', from, to },
 ];
+
+/** Every Player's Force is deployed as it would be for them, and they ready: play begins. */
+export function deployed(g: GameState): GameState {
+  const board = createBoard(g.game!.seats.length);
+  g.game!.seats.forEach((id, seat) => {
+    const cells = autoDeployment(board, seat, g.game!.draft.forces[seat]!);
+    g = act(g, [id, { type: 'deploy', cells }], [id, { type: 'ready', ready: true }]);
+  });
+  return g;
+}

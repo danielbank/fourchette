@@ -30,9 +30,13 @@ function gameView(state: GameState, viewer: PlayerId): GameView | null {
   const forces = game.draft.forces.map((f, s) =>
     state.phase === 'draft' && s !== seat ? null : f,
   );
+  // So is an arrangement, until the Deployment ends.
+  const hidden = state.phase === 'draft' || state.phase === 'deploy';
+  const placed = game.deploy.placed.map((cells, s) => (hidden && s !== seat ? null : cells));
   return {
     ...game,
     draft: { ...game.draft, forces },
+    deploy: { ...game.deploy, placed },
     pieces,
     yourSeat: seat === -1 ? null : seat,
     moves: seat === game.turn ? legalMoves(state) : [],

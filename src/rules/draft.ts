@@ -1,9 +1,8 @@
 /** The Draft: every Player privately spends the Budget on a Force, then all are revealed. */
-import type { Board, Cell, CellId, PieceType, Seat } from './board.ts';
+import type { Board, Seat } from './board.ts';
 import { createBoard } from './boards.ts';
 import { PIECE_TYPES } from './costs.ts';
 import { RuleError } from './errors.ts';
-import type { Piece } from './movement.ts';
 import type { Draft, Force, Game, GameState, PlayerId } from './types.ts';
 
 /** The Budget when the table has not set one. */
@@ -75,44 +74,6 @@ export function ready(g: GameState, actor: PlayerId, on: boolean): void {
   game.draft.ready[seat] = on === true;
   if (!game.draft.ready.every(Boolean)) return;
 
-  // Every Force is revealed together, and play begins.
-  const board = createBoard(game.seats.length);
-  game.draft.forces.forEach((force, owner) => {
-    Object.assign(game.pieces, placed(board, owner, force));
-  });
-  g.phase = 'play';
-}
-
-/** The cells of one row of a home, from its middle outward. */
-function fromTheMiddle(cells: Cell[]): Cell[] {
-  const mid = (axis: 'x' | 'y') => cells.reduce((sum, c) => sum + c[axis], 0) / cells.length;
-  const [mx, my] = [mid('x'), mid('y')];
-  const off = (c: Cell) => Math.hypot(c.x - mx, c.y - my);
-  return cells
-    .map((cell, i) => ({ cell, i }))
-    .sort((a, b) => off(a.cell) - off(b.cell) || a.i - b.i)
-    .map(({ cell }) => cell);
-}
-
-/** The rear pieces in the order they take the middle of the Back Row. */
-const REAR: PieceType[] = ['king', 'queen', 'rook', 'bishop', 'knight'];
-
-/**
- * A Force placed on its home for its Player: pawns on the frontmost free cells and the rest
- * on the rearmost, each row filled from the middle.
- */
-export function placed(board: Board, owner: Seat, force: Force): Record<CellId, Piece> {
-  const home = board.homeCells(owner).map((id) => board.cell(id)!);
-  const back = fromTheMiddle(home.filter((c) => c.backRow));
-  const front = fromTheMiddle(home.filter((c) => !c.backRow));
-  const pieces: Record<CellId, Piece> = {};
-  const put = (cells: Cell[], type: PieceType) => {
-    const free = cells.find((c) => !pieces[c.id]);
-    if (free) pieces[free.id] = { type, owner };
-  };
-  for (const type of REAR) {
-    for (let n = 0; n < force[type]; n++) put([...back, ...front], type);
-  }
-  for (let n = 0; n < force.pawn; n++) put([...front, ...back], 'pawn');
-  return pieces;
+  // Every Force is revealed together, and the Deployment opens.
+  g.phase = 'deploy';
 }

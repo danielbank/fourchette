@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { applyAction, legalMoves, newGame, viewFor, COLOURS, type GameState } from './index.ts';
-import { act, moveBy, position, sq, started } from './testing.ts';
+import { act, deployed, moveBy, position, sq, started } from './testing.ts';
 
 function drawn(players: number, seed: number): GameState {
   let g = newGame({}, seed);
@@ -41,6 +41,7 @@ describe('Seating', () => {
           [p, { type: 'ready', ready: true }],
         );
       }
+      g = deployed(g);
       // One Round of quiet knight moves ends the game.
       for (let turn = 0; turn < 2; turn++) {
         const m = legalMoves(g).find((x) => g.game!.pieces[x.from]?.type === 'knight')!;

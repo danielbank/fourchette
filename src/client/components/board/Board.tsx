@@ -1,4 +1,4 @@
-import { useState, type KeyboardEvent } from 'react';
+import { useState, type KeyboardEvent, type ReactNode } from 'react';
 import { laneOf, lanePath } from '../../../rules/index.ts';
 import type {
   Board as BoardShape,
@@ -13,7 +13,7 @@ import { PieceShape } from './PieceShapes.tsx';
 import { selection, type LaneChoice } from './selection.ts';
 import css from './Board.module.css';
 
-interface SeatLook {
+export interface SeatLook {
   name: string;
   colour: Colour;
 }
@@ -61,8 +61,6 @@ export function Board({ board, pieces, seats, viewFrom, moves, lastMove, onMove 
   const promotions = (promoting !== null && reach.get(promoting)) || [];
 
   const turn = board.seatAngle(viewFrom);
-  const half =
-    Math.max(...board.cells.map((c) => Math.max(Math.abs(c.x), Math.abs(c.y)))) + 0.5 + PAD;
 
   function pick(cell: CellId | null) {
     setPicked(cell);
@@ -82,54 +80,44 @@ export function Board({ board, pieces, seats, viewFrom, moves, lastMove, onMove 
 
   return (
     <div className={css.wrap}>
-      <svg
-        className={css.board}
-        viewBox={`${-half} ${-half} ${2 * half} ${2 * half}`}
-        role="group"
-        aria-label="The board, your Home Side nearest you"
-      >
-        <g transform={`rotate(${-turn})`}>
-          {board.cells.map((c) => (
-            <polygon key={c.id} className={css.under} points={cellPoints(board, c)} />
-          ))}
-          {board.cells.map((c) => (
-            <CellView
-              key={c.id}
-              board={board}
-              cell={c}
-              piece={pieces[c.id]}
-              seats={seats}
-              turn={turn}
-              selected={c.id === selected}
-              last={lastMove !== null && (c.id === lastMove.from || c.id === lastMove.to)}
-              target={reach.has(c.id)}
-              active={movable.has(c.id) || reach.has(c.id)}
-              onTap={() => tap(c.id)}
-            />
-          ))}
-          <OwnLanes board={board} pieces={pieces} viewFrom={viewFrom} selected={selected} />
-          {steering && selected !== null ? (
-            <LaneChoices
-              board={board}
-              from={selected}
-              owner={viewFrom}
-              lanes={lanes}
-              lane={lane}
-              seats={seats}
-              onSteer={setSteer}
-            />
-          ) : null}
-          {[...reach].map(([id, options]) => (
-            <circle
-              key={id}
-              className={options[0]?.capture ? css.capture : css.step}
-              cx={board.cell(id)?.x}
-              cy={board.cell(id)?.y}
-              r={options[0]?.capture ? 0.43 : 0.15}
-            />
-          ))}
-        </g>
-      </svg>
+      <BoardSvg board={board} viewFrom={viewFrom}>
+        {board.cells.map((c) => (
+          <CellView
+            key={c.id}
+            board={board}
+            cell={c}
+            piece={pieces[c.id]}
+            seats={seats}
+            turn={turn}
+            selected={c.id === selected}
+            last={lastMove !== null && (c.id === lastMove.from || c.id === lastMove.to)}
+            target={reach.has(c.id)}
+            active={movable.has(c.id) || reach.has(c.id)}
+            onTap={() => tap(c.id)}
+          />
+        ))}
+        <OwnLanes board={board} pieces={pieces} viewFrom={viewFrom} selected={selected} />
+        {steering && selected !== null ? (
+          <LaneChoices
+            board={board}
+            from={selected}
+            owner={viewFrom}
+            lanes={lanes}
+            lane={lane}
+            seats={seats}
+            onSteer={setSteer}
+          />
+        ) : null}
+        {[...reach].map(([id, options]) => (
+          <circle
+            key={id}
+            className={options[0]?.capture ? css.capture : css.step}
+            cx={board.cell(id)?.x}
+            cy={board.cell(id)?.y}
+            r={options[0]?.capture ? 0.43 : 0.15}
+          />
+        ))}
+      </BoardSvg>
 
       {steering && lane === null ? (
         <p className={css.hint} role="status">
@@ -158,6 +146,35 @@ export function Board({ board, pieces, seats, viewFrom, moves, lastMove, onMove 
   );
 }
 
+/** The board's frame and cells' underlay, turned so one seat's Home Side is nearest the viewer. */
+export function BoardSvg({
+  board,
+  viewFrom,
+  children,
+}: {
+  board: BoardShape;
+  viewFrom: Seat;
+  children: ReactNode;
+}) {
+  const half =
+    Math.max(...board.cells.map((c) => Math.max(Math.abs(c.x), Math.abs(c.y)))) + 0.5 + PAD;
+  return (
+    <svg
+      className={css.board}
+      viewBox={`${-half} ${-half} ${2 * half} ${2 * half}`}
+      role="group"
+      aria-label="The board, your Home Side nearest you"
+    >
+      <g transform={`rotate(${-board.seatAngle(viewFrom)})`}>
+        {board.cells.map((c) => (
+          <polygon key={c.id} className={css.under} points={cellPoints(board, c)} />
+        ))}
+        {children}
+      </g>
+    </svg>
+  );
+}
+
 interface CellProps {
   board: BoardShape;
   cell: Cell;
@@ -174,7 +191,7 @@ interface CellProps {
   onTap(): void;
 }
 
-function CellView(props: CellProps) {
+export function CellView(props: CellProps) {
   const { board, cell: c, piece, seats, turn, selected, last, target, active, onTap } = props;
   const points = cellPoints(board, c);
   const button = active
