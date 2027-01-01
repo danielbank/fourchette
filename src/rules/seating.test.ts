@@ -34,6 +34,13 @@ describe('Seating', () => {
     for (let n = 0; n < 12; n++) {
       g = act(g, ['p0', { type: 'start' }]);
       orders.add(`${g.game!.seats.join()} first ${g.game!.first}`);
+      for (const p of ['p0', 'p1']) {
+        g = act(
+          g,
+          [p, { type: 'draft', force: { knight: 2 } }],
+          [p, { type: 'ready', ready: true }],
+        );
+      }
       // One Round of quiet knight moves ends the game.
       for (let turn = 0; turn < 2; turn++) {
         const m = legalMoves(g).find((x) => g.game!.pieces[x.from]?.type === 'knight')!;

@@ -24,6 +24,21 @@ async function table(players: number, seed = 1) {
 }
 
 const inPlay = (v: PlayerView) => v.phase === 'play';
+const inDraft = (v: PlayerView) => v.phase === 'draft';
+
+/** A Force that fits every board's Budget and home: 7 pieces. */
+const FORCE = { king: 1, knight: 2, pawn: 4 };
+
+/** The host starts, and every device drafts the same Force and readies. */
+async function begin(devices: TestClient[]) {
+  expect(await devices[0]!.act({ type: 'start' })).toEqual({ ok: true });
+  for (const d of devices) {
+    await d.view(inDraft);
+    expect(await d.act({ type: 'draft', force: FORCE })).toEqual({ ok: true });
+    expect(await d.act({ type: 'ready', ready: true })).toEqual({ ok: true });
+  }
+  return Promise.all(devices.map((d) => d.view(inPlay)));
+}
 
 /** The device whose turn it is, once every device has caught up with the same turn. */
 async function mover(devices: TestClient[]): Promise<{ device: TestClient; view: PlayerView }> {
@@ -51,23 +66,56 @@ async function playOut(devices: TestClient[]) {
 }
 
 describe('Two devices playing Body Count', () => {
-  it('only the host starts the game, and both devices then see the board', async () => {
+  it('only the host starts the game, and both devices then see the Draft', async () => {
     const [host, guest] = await table(2);
     expect(await guest!.act({ type: 'start' })).toMatchObject({ ok: false });
     expect(await host!.act({ type: 'start' })).toEqual({ ok: true });
-    const a = (await host!.view(inPlay)).game!;
-    const b = (await guest!.view(inPlay)).game!;
+    const a = (await host!.view(inDraft)).game!;
+    const b = (await guest!.view(inDraft)).game!;
     expect([a.yourSeat, b.yourSeat].sort()).toEqual([0, 1]);
-    expect(Object.keys(b.pieces)).toHaveLength(32);
-    const [toMove, waiting] = a.yourSeat === a.turn ? [a, b] : [b, a];
-    expect(toMove.moves).toHaveLength(20);
+    expect(a.draft).toMatchObject({ budget: 30, ready: [false, false] });
+    expect(b.pieces).toEqual({});
+  });
+
+  it('a device is never sent another Player’s Force before the reveal', async () => {
+    const [host, guest] = await table(2);
+    await host!.act({ type: 'start' });
+    await guest!.view(inDraft);
+    expect(await host!.act({ type: 'draft', force: { queen: 3 } })).toEqual({ ok: true });
+    expect(await host!.act({ type: 'draft', force: { queen: 4 } })).toMatchObject({ ok: false });
+    expect(await host!.act({ type: 'ready', ready: true })).toEqual({ ok: true });
+    const seat = (await host!.view(inDraft)).game!.yourSeat!;
+    const seen = await guest!.view((v) => v.game?.draft.ready[seat] === true);
+    expect(seen.game!.draft.forces[seat]).toBeNull();
+    expect(JSON.stringify(seen)).not.toContain('"queen":3');
+    expect(
+      (await host!.view((v) => v.game?.draft.ready[seat] === true)).game!.draft.forces[seat],
+    ).toMatchObject({ queen: 3 });
+
+    // The host un-Readies, changes their mind, and both ready: the Forces arrive together.
+    expect(await host!.act({ type: 'ready', ready: false })).toEqual({ ok: true });
+    expect(await host!.act({ type: 'draft', force: { rook: 2 } })).toEqual({ ok: true });
+    expect(await host!.act({ type: 'ready', ready: true })).toEqual({ ok: true });
+    expect(await guest!.act({ type: 'draft', force: { pawn: 3 } })).toEqual({ ok: true });
+    expect(await guest!.act({ type: 'ready', ready: true })).toEqual({ ok: true });
+    const open = (await guest!.view(inPlay)).game!;
+    expect(open.draft.forces[seat]).toMatchObject({ rook: 2, queen: 0 });
+    expect(open.draft.forces[1 - seat]).toMatchObject({ pawn: 3 });
+    expect(Object.keys(open.pieces)).toHaveLength(5);
+  });
+
+  it('once every Player is Ready both devices see the board, and one may move', async () => {
+    const devices = await table(2);
+    const [a, b] = (await begin(devices)).map((v) => v.game!);
+    expect(Object.keys(b!.pieces)).toHaveLength(14);
+    const [toMove, waiting] = a!.yourSeat === a!.turn ? [a!, b!] : [b!, a!];
+    expect(toMove.moves.length).toBeGreaterThan(0);
     expect(waiting.moves).toEqual([]);
   });
 
   it('the server refuses an illegal move and a move out of turn', async () => {
     const devices = await table(2);
-    await devices[0]!.act({ type: 'start' });
-    await devices[1]!.view(inPlay);
+    await begin(devices);
     const { device, view } = await mover(devices);
     const other = devices.find((d) => d !== device)!;
     const legal = view.game!.moves[0]!;
@@ -84,7 +132,7 @@ describe('Two devices playing Body Count', () => {
 
   it('a full game runs to the round limit and ends with a ranking', async () => {
     const devices = await table(2);
-    await devices[0]!.act({ type: 'start' });
+    await begin(devices);
     const [end] = await playOut(devices);
     expect(end!.game?.round).toBe(25);
     expect(end!.game?.ranking).toHaveLength(2);
@@ -96,16 +144,15 @@ describe('Two devices playing Body Count', () => {
 describe('Four devices playing Body Count', () => {
   it('each device is dealt its own seat on the 14×14 board', async () => {
     const devices = await table(4);
-    await devices[0]!.act({ type: 'start' });
-    const views = await Promise.all(devices.map((d) => d.view(inPlay)));
+    const views = await begin(devices);
     expect(views.map((v) => v.game!.yourSeat).sort()).toEqual([0, 1, 2, 3]);
-    expect(Object.keys(views[0]!.game!.pieces)).toHaveLength(64);
+    expect(Object.keys(views[0]!.game!.pieces)).toHaveLength(28);
     expect(views.filter((v) => v.game!.moves.length > 0)).toHaveLength(1);
   });
 
   it('a full game runs to the round limit, every device ending on the same ranking', async () => {
     const devices = await table(4);
-    await devices[0]!.act({ type: 'start' });
+    await begin(devices);
     const ends = await playOut(devices);
     expect(ends[0]!.game?.round).toBe(25);
     expect(ends[0]!.game?.ranking).toHaveLength(4);
@@ -127,24 +174,19 @@ describe('Four devices playing Body Count', () => {
   });
 });
 
-describe.each([
-  [3, 15],
-  [5, 9],
-  [6, 9],
-])('%i devices playing Body Count on the hexagon board', (players, force) => {
+describe.each([3, 5, 6])('%i devices playing Body Count on the hexagon board', (players) => {
   it('each device is dealt its own seat and force', async () => {
     const devices = await table(players);
-    expect(await devices[0]!.act({ type: 'start' })).toEqual({ ok: true });
-    const views = await Promise.all(devices.map((d) => d.view(inPlay)));
+    const views = await begin(devices);
     expect(views.map((v) => v.game!.yourSeat).sort()).toEqual(
       Array.from({ length: players }, (_, seat) => seat),
     );
-    expect(Object.keys(views[0]!.game!.pieces)).toHaveLength(players * force);
+    expect(Object.keys(views[0]!.game!.pieces)).toHaveLength(players * 7);
   });
 
   it('a full game runs to the round limit, every device ending on the same ranking', async () => {
     const devices = await table(players);
-    await devices[0]!.act({ type: 'start' });
+    await begin(devices);
     const ends = await playOut(devices);
     expect(ends[0]!.game?.round).toBe(25);
     expect(ends[0]!.game?.ranking).toHaveLength(players);
@@ -153,8 +195,7 @@ describe.each([
 
   it('a steered pawn’s Lane reaches its owner’s device and no other', async () => {
     const devices = await table(players);
-    await devices[0]!.act({ type: 'start' });
-    await Promise.all(devices.map((d) => d.view(inPlay)));
+    await begin(devices);
     const { device, view } = await mover(devices);
     // The last Lane offered: at five and six Players it can be an alternating one.
     const { from, to, target, zig } = view

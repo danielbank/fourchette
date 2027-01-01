@@ -1,5 +1,6 @@
 /** Helpers for engine tests: tables and positions set up directly. */
 import { applyAction } from './apply.ts';
+import { createBoard } from './boards.ts';
 import type { Piece, PieceType } from './movement.ts';
 import { newGame } from './setup.ts';
 import { COLOURS } from './types.ts';
@@ -21,11 +22,37 @@ export function lobby(players: number, settings: Partial<Settings> = {}): GameSt
   return g;
 }
 
-/** A started game, with the draw undone: Player pn sits at seat n and seat 0 moves first. */
+/**
+ * The Force tests play with unless they draft their own: a Back Row by the size of the home
+ * (a chess set where it fits), with pawns on every cell in front.
+ */
+const BACK_ROWS: Record<number, PieceType[]> = {
+  8: ['rook', 'knight', 'bishop', 'queen', 'king', 'bishop', 'knight', 'rook'],
+  7: ['rook', 'knight', 'bishop', 'king', 'bishop', 'knight', 'rook'],
+  5: ['knight', 'bishop', 'king', 'bishop', 'knight'],
+};
+
+/**
+ * A game in play with the Draft skipped and the draw undone: Player pn sits at seat n with
+ * the fixed Force above, and seat 0 moves first.
+ */
 export function started(players: number, settings: Partial<Settings> = {}): GameState {
   const g = act(lobby(players, settings), ['p0', { type: 'start' }]);
   const seats = g.players.map((p) => p.id);
-  return { ...g, game: { ...g.game!, seats, first: 0, turn: 0 } };
+  const board = createBoard(players);
+  const pieces: Record<string, Piece> = {};
+  const draft = structuredClone(g.game!.draft);
+  seats.forEach((_, seat) => {
+    const home = board.homeCells(seat).map((id) => board.cell(id)!);
+    const backRow = BACK_ROWS[home.filter((c) => c.backRow).length] ?? [];
+    home.forEach((cell, i) => {
+      const type = (cell.backRow && backRow[i]) || 'pawn';
+      pieces[cell.id] = { type, owner: seat };
+      draft.forces[seat]![type] += 1;
+    });
+    draft.ready[seat] = true;
+  });
+  return { ...g, phase: 'play', game: { ...g.game!, seats, first: 0, turn: 0, pieces, draft } };
 }
 
 export type Placed = Record<string, readonly [PieceType, number] | Piece>;
