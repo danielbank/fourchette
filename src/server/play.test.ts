@@ -42,9 +42,8 @@ async function playOut(devices: TestClient[]) {
     const { device, view } = await mover(devices);
     const moves = view.game!.moves;
     const choice = moves.find((m: Move) => !m.capture) ?? moves[0]!;
-    expect(await device.act({ type: 'move', from: choice.from, to: choice.to })).toEqual({
-      ok: true,
-    });
+    const { from, to, target, promote } = choice;
+    expect(await device.act({ type: 'move', from, to, target, promote })).toEqual({ ok: true });
   }
   return Promise.all(devices.map((d) => d.view((v) => v.phase === 'ended')));
 }

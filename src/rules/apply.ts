@@ -14,7 +14,7 @@ export function applyAction(state: GameState, actor: PlayerId, action: Action): 
       start(g, actor);
       break;
     case 'move':
-      move(g, actor, action.from, action.to);
+      move(g, actor, action);
       break;
     case 'toLobby':
       toLobby(g, actor);

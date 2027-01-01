@@ -71,7 +71,7 @@ describe('Taking turns', () => {
   });
 });
 
-describe('Pawns before lanes', () => {
+describe('Pawns on the two-player board', () => {
   it('a pawn steps one or two cells up its file on its first move, then one', () => {
     let g = position(2, { [sq(3, 1)]: ['pawn', 0], [sq(7, 7)]: ['king', 1] });
     expect(
@@ -116,15 +116,15 @@ describe('Pawns before lanes', () => {
       { round: 2 },
     );
     expect(legalMoves(g)).toEqual([
-      { from: sq(3, 3), to: sq(2, 4), capture: true },
-      { from: sq(3, 3), to: sq(4, 4), capture: true },
+      { from: sq(3, 3), to: sq(2, 4), capture: true, target: 1 },
+      { from: sq(3, 3), to: sq(4, 4), capture: true, target: 1 },
     ]);
   });
 
   it('there is no en passant', () => {
     let g = position(
       2,
-      { [sq(3, 4)]: { type: 'pawn', owner: 0, moved: true }, [sq(4, 6)]: ['pawn', 1] },
+      { [sq(3, 4)]: { type: 'pawn', owner: 0, target: 1 }, [sq(4, 6)]: ['pawn', 1] },
       { turn: 1, round: 2 },
     );
     g = act(g, moveBy(1, sq(4, 6), sq(4, 4)));

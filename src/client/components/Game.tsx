@@ -28,11 +28,13 @@ export function Game({ view, game }: { view: PlayerView; game: GameView }) {
           <Board
             board={board}
             pieces={game.pieces}
-            colours={players.map((p) => p.colour)}
+            seats={players}
             viewFrom={game.yourSeat ?? 0}
             moves={over ? [] : game.moves}
             lastMove={game.lastMove}
-            onMove={(m) => void send({ type: 'move', from: m.from, to: m.to })}
+            onMove={({ from, to, target, promote }) =>
+              void send({ type: 'move', from, to, target, promote })
+            }
           />
         </div>
       </div>

@@ -21,10 +21,15 @@ export interface Cell {
   y: number;
 }
 
-/** The path a pawn follows: whose pawn it is and whose Home Side it is travelling to. */
+/**
+ * The path a pawn follows: whose pawn it is, whose Home Side it is travelling to, and whether
+ * it has made its turn toward that side yet. Lanes cross, so a cell alone does not say which
+ * way a pawn on it is going.
+ */
 export interface Lane {
   owner: Seat;
   target: Seat;
+  turned?: boolean;
 }
 
 export interface Board {
@@ -49,8 +54,15 @@ export interface Board {
   knightCells(from: CellId): CellId[];
   /** The Lanes a pawn of this seat may be steered onto. */
   lanes(owner: Seat): Lane[];
+  /** The Lane as it stands for a pawn on this cell: turned, if the cell is at or past its turn. */
+  laneAt(at: CellId, lane: Lane): Lane;
   /** The next cell along a pawn's Lane, or null where the Lane ends. */
   pawnStep(from: CellId, lane: Lane): CellId | null;
   /** The cells a pawn on this cell of its Lane captures on. */
   pawnCaptures(from: CellId, lane: Lane): CellId[];
+  /**
+   * The pawn's Facing on this cell, in degrees clockwise from seat 0's straight ahead.
+   * A pawn that has not turned faces `seatAngle(owner)`.
+   */
+  pawnFacing(at: CellId, lane: Lane): number;
 }

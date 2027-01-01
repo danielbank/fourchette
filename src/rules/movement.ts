@@ -1,5 +1,5 @@
 /** How the pieces move. Written against the board interface only: no cell shape is assumed. */
-import type { Board, CellId, Seat } from './board.ts';
+import type { Board, CellId, Lane, Seat } from './board.ts';
 
 export type PieceType = 'pawn' | 'knight' | 'bishop' | 'rook' | 'queen' | 'king';
 
@@ -7,9 +7,17 @@ export interface Piece {
   type: PieceType;
   /** The seat of the Player it belongs to. */
   owner: Seat;
-  /** Set once a pawn has made its first move, which is the only one that may be a double step. */
-  moved?: true;
+  /**
+   * A pawn's Target: the seat whose Home Side it is travelling to. Chosen by its owner on the
+   * pawn's first move, never changed, and hidden from the other Players until the game ends.
+   */
+  target?: Seat;
+  /** Set once a pawn has made the turn on its Lane toward its Target. */
+  turned?: true;
 }
+
+/** What a pawn may promote to on its Target's Back Row. */
+export const PROMOTIONS: PieceType[] = ['queen', 'rook', 'bishop', 'knight'];
 
 /** What stands where. */
 export interface Position {
@@ -21,6 +29,32 @@ export interface Move {
   to: CellId;
   /** Whether the move takes an enemy piece standing on `to`. */
   capture: boolean;
+  /** On a pawn's first move: the Target this move commits it to. */
+  target?: Seat;
+  /** On a pawn's move onto its Target's Back Row: the piece it becomes. */
+  promote?: PieceType;
+}
+
+/** The Lane a steered pawn is on, or undefined for a pawn that has not made its first move. */
+export function laneOf(piece: Piece): Lane | undefined {
+  if (piece.type !== 'pawn' || piece.target === undefined) return undefined;
+  return { owner: piece.owner, target: piece.target, turned: piece.turned ?? false };
+}
+
+/** The cells of a Lane from a cell to where it ends, were nothing in the way. */
+export function lanePath(board: Board, from: CellId, lane: Lane): CellId[] {
+  const path = [from];
+  let at = from;
+  let heading = lane;
+  // A Lane never revisits a cell, so the board's size bounds the walk.
+  for (let i = 0; i < board.cells.length; i++) {
+    heading = board.laneAt(at, heading);
+    const next = board.pawnStep(at, heading);
+    if (next === null) break;
+    path.push(next);
+    at = next;
+  }
+  return path;
 }
 
 type Step = (from: CellId, heading: number) => CellId | null;
@@ -68,20 +102,38 @@ export function movesFrom(board: Board, position: Position, from: CellId): Move[
     case 'knight':
       for (const to of board.knightCells(from)) land(to);
       break;
-    case 'pawn':
-      for (const lane of board.lanes(piece.owner)) {
-        const one = board.pawnStep(from, lane);
+    case 'pawn': {
+      // An unsteered pawn may take any Lane; its first move says which.
+      const steered = laneOf(piece);
+      for (const lane of steered ? [steered] : board.lanes(piece.owner)) {
+        const arrive = (to: CellId, capture: boolean) => {
+          const there = board.cell(to);
+          const promotes = there?.home === lane.target && there.backRow;
+          for (const promote of promotes ? PROMOTIONS : [undefined]) {
+            moves.push({
+              from,
+              to,
+              capture,
+              ...(steered ? {} : { target: lane.target }),
+              ...(promote ? { promote } : {}),
+            });
+          }
+        };
+        const here = board.laneAt(from, lane);
+        const one = board.pawnStep(from, here);
         if (one !== null && !position.pieces[one]) {
-          moves.push({ from, to: one, capture: false });
-          const two = piece.moved ? null : board.pawnStep(one, lane);
-          if (two !== null && !position.pieces[two]) moves.push({ from, to: two, capture: false });
+          arrive(one, false);
+          // The double step: only as the first move, along the Lane.
+          const two = steered ? null : board.pawnStep(one, board.laneAt(one, here));
+          if (two !== null && !position.pieces[two]) arrive(two, false);
         }
-        for (const to of board.pawnCaptures(from, lane)) {
+        for (const to of board.pawnCaptures(from, here)) {
           const there = position.pieces[to];
-          if (there && there.owner !== piece.owner) moves.push({ from, to, capture: true });
+          if (there && there.owner !== piece.owner) arrive(to, true);
         }
       }
       break;
+    }
   }
   return moves;
 }
