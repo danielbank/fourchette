@@ -1,0 +1,11 @@
+node_modules
+dist
+coverage
+package-lock.json
+.agents
+.claude
+skills-lock.json
+docs
+prototypes
+GLOSSARY.md
+CLAUDE.md
