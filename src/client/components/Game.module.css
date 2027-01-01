@@ -113,6 +113,12 @@
 .ranking h2 {
   font-size: 1.3rem;
 }
+.why {
+  margin: 0;
+  font-size: 0.88rem;
+  color: var(--ink-dim);
+  line-height: 1.4;
+}
 .primary {
   background: var(--ink);
   color: var(--paper);

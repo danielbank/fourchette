@@ -6,7 +6,9 @@ import { openDraft } from './draft.ts';
 import { RuleError } from './errors.ts';
 import { laneOf, movesFrom, pawnOn, type Move, type Piece } from './movement.ts';
 import { pick, shuffle } from './rng.ts';
-import type { Game, GameState, PlayerId, Standing } from './types.ts';
+import { MODES, type Mode } from './modes.ts';
+import { SUDDEN_DEATH_ROUNDS } from './types.ts';
+import type { Game, GameState, PlayerId, Result, Standing } from './types.ts';
 
 /** Why the host cannot start yet, or null if they can. */
 export function startBlocked(g: GameState): string | null {
@@ -41,6 +43,8 @@ export function start(g: GameState, actor: PlayerId): void {
     scores: seats.map(() => 0),
     eliminated: seats.map(() => false),
     lastMove: null,
+    suddenDeath: 0,
+    result: null,
     ranking: null,
   };
   g.phase = 'draft';
@@ -95,17 +99,27 @@ export function move(g: GameState, actor: PlayerId, choice: MoveChoice): void {
   if (game.seats[game.turn] !== actor) throw new RuleError('It is not your turn');
   const chosen = chosenMove(g, choice);
   const { from, to } = chosen;
+  const mode = modeOf(g);
 
   const piece = game.pieces[from]!;
   const taken = game.pieces[to];
-  // Body Count: a capture scores the captured piece's cost.
-  if (taken) game.scores[game.turn]! += boardOf(g).costs[taken.type];
+  if (taken) game.scores[game.turn]! += mode.capture?.(boardOf(g), taken) ?? 0;
   delete game.pieces[from];
   game.pieces[to] = moved(boardOf(g), piece, chosen);
   game.lastMove = { from, to };
   eliminateEmptyHanded(game);
-  endTurn(g, game);
+
+  // The game ends on the first of: the Mode's own rule, one Player left, the Round limit
+  // (or a Sudden Death Round), and a Stalemate.
+  const declared = mode.winners?.(game);
+  if (declared?.length) return end(g, game, { reason: 'mode', winners: declared });
+  if (onePlayerLeft(g, game)) return;
+  if (roundOver(game) && lastRoundDecides(g, game)) return;
+  if (legalMoves(g).length === 0)
+    end(g, game, { reason: 'stalemate', winners: [], stuck: game.turn });
 }
+
+const modeOf = (g: GameState): Mode => MODES[g.settings.mode];
 
 /** The piece as it stands after its move: steered, turned or promoted as the move says. */
 function moved(board: Board, piece: Piece, chosen: Move): Piece {
@@ -127,19 +141,34 @@ function eliminateEmptyHanded(game: Game): void {
   });
 }
 
-function end(g: GameState, game: Game): void {
-  game.ranking = rank(game.scores);
-  g.phase = 'ended';
+/** The seats with the best score. */
+function leaders(scores: number[]): Seat[] {
+  const best = Math.max(...scores);
+  return scores.flatMap((score, seat) => (score === best ? [seat] : []));
+}
+
+/**
+ * With one Player left the game is over. The survivor is credited the Rounds that will not
+ * be played, as the Mode values them, and the scores are compared: level Players share the win.
+ */
+function onePlayerLeft(g: GameState, game: Game): boolean {
+  const alive = game.eliminated.flatMap((out, seat) => (out ? [] : [seat]));
+  if (alive.length > 1) return false;
+  const [seat] = alive;
+  if (seat !== undefined) {
+    const roundsLeft = Math.max(0, g.settings.roundLimit - game.round);
+    game.scores[seat]! += modeOf(g).survivorCredit?.({ game, seat, roundsLeft }) ?? 0;
+  }
+  end(g, game, { reason: 'lastPlayer', winners: leaders(game.scores) });
+  return true;
 }
 
 /**
  * Play passes clockwise to the next seat still in the game. A Round is one pass: it is over
  * when play comes back round to the first seat, whether or not that Player is still in.
  */
-function endTurn(g: GameState, game: Game): void {
+function roundOver(game: Game): boolean {
   const seats = game.seats.length;
-  // With one Player left the game ends on the scores as they stand.
-  if (game.eliminated.filter((out) => !out).length <= 1) return end(g, game);
   let passed = false;
   let next = game.turn;
   do {
@@ -147,17 +176,53 @@ function endTurn(g: GameState, game: Game): void {
     if (next === game.first) passed = true;
   } while (game.eliminated[next]);
   game.turn = next;
-  if (!passed) return;
-  if (game.round >= g.settings.roundLimit) return end(g, game);
-  game.round += 1;
+  return passed;
 }
 
-/** Best score first; Players level on score share a rank. */
-function rank(scores: number[]): Standing[] {
+/**
+ * A Round has just been played out. Before the Round limit the next one begins. At the limit,
+ * and after each Sudden Death Round, a Player leading alone wins; a tie for first plays one
+ * more Round, and after the last of those the tied Players share the win.
+ */
+function lastRoundDecides(g: GameState, game: Game): boolean {
+  const extra = game.suddenDeath > 0;
+  if (!extra && game.round < g.settings.roundLimit) {
+    game.round += 1;
+    return false;
+  }
+  const reason = extra ? 'suddenDeath' : 'roundLimit';
+  const tied = leaders(game.scores);
+  if (tied.length === 1) return (end(g, game, { reason, winners: tied }), true);
+  const settled = modeOf(g).breakTie?.(game, tied);
+  if (settled?.length) return (end(g, game, { reason: 'mode', winners: settled }), true);
+  if (game.suddenDeath >= SUDDEN_DEATH_ROUNDS)
+    return (end(g, game, { reason, winners: tied }), true);
+  game.suddenDeath += 1;
+  game.round += 1;
+  return false;
+}
+
+function end(g: GameState, game: Game, result: Result): void {
+  game.result = result;
+  game.ranking = rank(game.scores, result);
+  g.phase = 'ended';
+}
+
+/**
+ * The winners first, then the rest by score; Players level on score share a rank. A
+ * Stalemate is a draw for the whole table: nobody is ranked above anybody.
+ */
+function rank(scores: number[], result: Result): Standing[] {
+  const won = (seat: Seat) => result.winners.includes(seat);
   const order = scores
     .map((score, seat): { seat: Seat; score: number } => ({ seat, score }))
-    .sort((a, b) => b.score - a.score || a.seat - b.seat);
-  return order.map((s) => ({ ...s, rank: 1 + order.findIndex((o) => o.score === s.score) }));
+    .sort((a, b) => +won(b.seat) - +won(a.seat) || b.score - a.score || a.seat - b.seat);
+  return order.map((s) => {
+    const level = (o: { seat: Seat; score: number }) =>
+      result.reason === 'stalemate' ||
+      (won(o.seat) === won(s.seat) && (won(s.seat) || o.score === s.score));
+    return { ...s, rank: 1 + order.findIndex(level) };
+  });
 }
 
 export function toLobby(g: GameState, actor: PlayerId): void {

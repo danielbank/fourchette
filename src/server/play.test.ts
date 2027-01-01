@@ -66,12 +66,15 @@ async function mover(devices: TestClient[]): Promise<{ device: TestClient; view:
   return { device: devices[i]!, view: views[i]! };
 }
 
-/** Each device in turn plays a quiet move if it has one, until the game ends. */
-async function playOut(devices: TestClient[]) {
+/**
+ * Each device in turn plays a quiet move if it has one, until the game ends. A greedy table
+ * captures whenever it can instead.
+ */
+async function playOut(devices: TestClient[], greedy = false) {
   while (server.table.state.phase === 'play') {
     const { device, view } = await mover(devices);
     const moves = view.game!.moves;
-    const choice = moves.find((m: Move) => !m.capture) ?? moves[0]!;
+    const choice = moves.find((m: Move) => m.capture === greedy) ?? moves[0]!;
     const { from, to, target, zig, promote } = choice;
     expect(await device.act({ type: 'move', from, to, target, zig, promote })).toEqual({
       ok: true,
@@ -178,14 +181,36 @@ describe('Two devices playing Body Count', () => {
     expect(server.table.state.game?.lastMove).toBeNull();
   });
 
-  it('a full game runs to the round limit and ends with a ranking', async () => {
+  it('a full game of quiet moves runs through Sudden Death and ends with a ranking', async () => {
     const devices = await table(2);
     await begin(devices);
     const [end] = await playOut(devices);
-    expect(end!.game?.round).toBe(25);
+    // Nobody scores, so the tie at Round 25 is played on for five more and then shared.
+    expect(end!.game).toMatchObject({ round: 30, suddenDeath: 5 });
+    expect(end!.game?.result).toEqual({ reason: 'suddenDeath', winners: [0, 1] });
     expect(end!.game?.ranking).toHaveLength(2);
     const anyMove = { type: 'move', from: '1,0', to: '2,2' } as const;
     expect(await devices[0]!.act(anyMove)).toMatchObject({ ok: false });
+  });
+});
+
+describe.each([2, 3, 4, 6])('%i devices capturing whenever they can', (players) => {
+  it('the game ends for every device with the same result, and every Target shown', async () => {
+    const devices = await table(players);
+    await begin(devices);
+    const ends = await playOut(devices, true);
+    const { result, ranking, scores } = ends[0]!.game!;
+    expect(result).not.toBeNull();
+    expect(ranking).toHaveLength(players);
+    expect(Math.max(...scores)).toBeGreaterThan(0);
+    const steered = Object.values(server.table.state.game!.pieces).filter(
+      (p) => p.target !== undefined,
+    );
+    for (const end of ends) {
+      expect(end.game).toMatchObject({ result, ranking });
+      const shown = Object.values(end.game!.pieces).filter((p) => p.target !== undefined);
+      expect(shown).toHaveLength(steered.length);
+    }
   });
 });
 
@@ -198,11 +223,12 @@ describe('Four devices playing Body Count', () => {
     expect(views.filter((v) => v.game!.moves.length > 0)).toHaveLength(1);
   });
 
-  it('a full game runs to the round limit, every device ending on the same ranking', async () => {
+  it('a full game of quiet moves ends with every device on the same result and ranking', async () => {
     const devices = await table(4);
     await begin(devices);
     const ends = await playOut(devices);
-    expect(ends[0]!.game?.round).toBe(25);
+    expect(ends[0]!.game?.round).toBe(30);
+    expect(ends[0]!.game?.result).toEqual({ reason: 'suddenDeath', winners: [0, 1, 2, 3] });
     expect(ends[0]!.game?.ranking).toHaveLength(4);
     for (const end of ends) expect(end.game?.ranking).toEqual(ends[0]!.game?.ranking);
   });
@@ -232,11 +258,12 @@ describe.each([3, 5, 6])('%i devices playing Body Count on the hexagon board', (
     expect(Object.keys(views[0]!.game!.pieces)).toHaveLength(players * 7);
   });
 
-  it('a full game runs to the round limit, every device ending on the same ranking', async () => {
+  it('a full game of quiet moves ends with every device on the same result and ranking', async () => {
     const devices = await table(players);
     await begin(devices);
     const ends = await playOut(devices);
-    expect(ends[0]!.game?.round).toBe(25);
+    expect(ends[0]!.game?.round).toBe(30);
+    expect(ends[0]!.game?.result?.winners).toHaveLength(players);
     expect(ends[0]!.game?.ranking).toHaveLength(players);
     for (const end of ends) expect(end.game?.ranking).toEqual(ends[0]!.game?.ranking);
   });
