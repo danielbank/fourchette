@@ -42,6 +42,7 @@ function gameView(state: GameState, viewer: PlayerId): GameView | null {
     yourSeat: seat === -1 ? null : seat,
     moves: seat === game.turn ? legalMoves(state) : [],
     onHill: MODES[state.settings.mode].hill ? onHill(game, board) : null,
+    owners: MODES[state.settings.mode].regions ? game.owners : null,
   };
 }
 

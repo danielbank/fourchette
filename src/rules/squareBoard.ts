@@ -1,5 +1,12 @@
 /** Square cells: the 8×8 board for two Players and the 14×14 board with its corners missing for four. */
-import type { Board, Cell, CellId, Lane, Seat } from './board.ts';
+import {
+  gatherRegions,
+  type Board,
+  type Cell,
+  type CellId,
+  type Lane,
+  type Seat,
+} from './board.ts';
 import { COSTS } from './costs.ts';
 
 /** Seat 0's forward, then each next seat's, clockwise. Seat 0 sits at the bottom, at row 0. */
@@ -29,6 +36,7 @@ const KNIGHT = [
 
 const HOME_WIDTH = 8;
 const HOME_DEPTH = 2;
+const NO_HOMES = [null, null, null, null];
 
 export const squareId = (col: number, row: number): CellId => `${col},${row}`;
 
@@ -108,6 +116,24 @@ function squareBoard(players: number, width: number, corner: number, sides: 2 | 
     return { facing, cellAt };
   };
 
+  /**
+   * The Regions. A board without arms is its four quadrants, two to each home. With arms, each
+   * arm is the Region of the seat whose home it holds, followed by the four quadrants of the
+   * square between them.
+   */
+  const half = (width - 2 * corner) / 2;
+  const quadrant = (col: number, row: number) =>
+    (row - corner >= half ? 2 : 0) + (col - corner >= half ? 1 : 0);
+  const arms = corner > 0 ? sides : 0;
+  const regionOf = (col: number, row: number): number => {
+    for (let seat = 0; seat < arms; seat++) if (local(col, row, seat)[1] < corner) return seat;
+    return arms + quadrant(col, row);
+  };
+  const regionHomes: (Seat | null)[] =
+    corner > 0
+      ? [...Array.from({ length: arms }, (_, seat) => (seat < players ? seat : null)), ...NO_HOMES]
+      : [0, 0, 1, 1];
+
   const cells: Cell[] = [];
   const at = new Map<CellId, { cell: Cell; col: number; row: number }>();
   for (let row = 0; row < width; row++) {
@@ -121,6 +147,7 @@ function squareBoard(players: number, width: number, corner: number, sides: 2 | 
         backRow: home.get(id)?.backRow ?? false,
         // The central 2×2.
         hill: [col, row].every((n) => n === width / 2 - 1 || n === width / 2),
+        region: regionOf(col, row),
         x: col - (width - 1) / 2,
         y: (width - 1) / 2 - row,
       };
@@ -139,6 +166,7 @@ function squareBoard(players: number, width: number, corner: number, sides: 2 | 
   return {
     players,
     cells,
+    regions: gatherRegions(cells, regionHomes),
     rookHeadings: 4,
     bishopHeadings: 4,
     costs: COSTS,

@@ -17,6 +17,7 @@ import {
 } from '../../../rules/index.ts';
 import { send } from '../../socket.ts';
 import { BoardSvg, CellView } from '../board/Board.tsx';
+import { Regions } from '../board/Regions.tsx';
 import { PieceShape } from '../board/PieceShapes.tsx';
 import { seated } from '../seated.ts';
 import { lift, place, shift } from './arranging.ts';
@@ -39,6 +40,7 @@ export function Deploy({ view, game }: { view: PlayerView; game: GameView }) {
           board={board}
           players={players}
           mode={mode}
+          owners={game.owners}
           seat={seat}
           force={force}
           placed={game.deploy.placed[seat] ?? NOTHING}
@@ -53,7 +55,7 @@ export function Deploy({ view, game }: { view: PlayerView; game: GameView }) {
           <div className={css.play}>
             <div className={css.boardwrap}>
               <BoardSvg board={board} viewFrom={0} hill={mode.hill}>
-                <Cells board={board} players={players} />
+                <Cells board={board} players={players} owners={game.owners} />
               </BoardSvg>
             </div>
           </div>
@@ -88,6 +90,8 @@ interface TableProps {
   /** Ready: nothing can be rearranged until the Player un-Readies. */
   locked: boolean;
   mode: Mode;
+  /** Who owns each Region as the game starts, in a Mode that scores them. */
+  owners: (Seat | null)[] | null;
 }
 
 /** A piece being dragged: where it came from, and where the pointer is once it has moved. */
@@ -98,7 +102,7 @@ interface Drag {
   moved: boolean;
 }
 
-function Table({ board, players, mode, seat, force, placed, locked }: TableProps) {
+function Table({ board, players, mode, seat, force, placed, locked, owners }: TableProps) {
   // Taps land faster than the server answers, so the arrangement on its way there is shown meanwhile.
   const [sending, setSending] = useState<Arrangement | null>(null);
   const sends = useRef(0);
@@ -249,6 +253,7 @@ function Table({ board, players, mode, seat, force, placed, locked }: TableProps
               cells={cells}
               held={held}
               open={!locked}
+              owners={owners}
               onTap={tap}
             />
           </BoardSvg>
@@ -285,6 +290,7 @@ interface CellsProps {
   held?: Held;
   /** Whether the arrangement can be changed. */
   open?: boolean;
+  owners?: (Seat | null)[] | null;
   onTap?(cell: CellId): void;
 }
 
@@ -295,6 +301,7 @@ function Cells({
   cells = NOTHING,
   held = null,
   open = false,
+  owners = null,
   onTap,
 }: CellsProps) {
   const turn = seat === undefined ? 0 : board.seatAngle(seat);
@@ -320,6 +327,7 @@ function Cells({
           />
         );
       })}
+      {owners ? <Regions board={board} owners={owners} seats={players} /> : null}
       {open && holding
         ? board.cells
             .filter((c) => c.home === seat && !cells[c.id])

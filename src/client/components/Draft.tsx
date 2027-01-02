@@ -83,6 +83,7 @@ export function Draft({ view, game }: { view: PlayerView; game: GameView }) {
             moves={NO_MOVES}
             lastMove={null}
             hill={MODES[view.settings.mode].hill}
+            owners={game.owners}
             onMove={() => undefined}
           />
         </div>

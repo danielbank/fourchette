@@ -19,7 +19,7 @@ export interface Player {
 export type Phase = 'lobby' | 'draft' | 'deploy' | 'play' | 'ended';
 
 /** The Modes that can be played. */
-export type ModeId = 'kingOfTheHill' | 'lastManOnTheHill' | 'bodyCount';
+export type ModeId = 'kingOfTheHill' | 'lastManOnTheHill' | 'territories' | 'bodyCount';
 
 export interface Settings {
   mode: ModeId;
@@ -109,6 +109,8 @@ export interface Game {
    * onto the Hill from outside it, or null if it never has.
    */
   lastTouch: (number | null)[];
+  /** Who owns each of the board's Regions: a seat, or null for nobody. */
+  owners: (Seat | null)[];
   /** The extra Round being played after a tie for first, from 1; 0 before any. */
   suddenDeath: number;
   /** How the game ended, once it has. */
@@ -180,7 +182,7 @@ export interface DeploymentView extends Omit<Deployment, 'placed'> {
   placed: (Arrangement | null)[];
 }
 
-export interface GameView extends Omit<Game, 'pieces' | 'draft' | 'deploy'> {
+export interface GameView extends Omit<Game, 'pieces' | 'draft' | 'deploy' | 'owners'> {
   draft: DraftView;
   deploy: DeploymentView;
   /** Other Players' pawns come without their Target until the game has ended. */
@@ -191,4 +193,6 @@ export interface GameView extends Omit<Game, 'pieces' | 'draft' | 'deploy'> {
   moves: Move[];
   /** In a Mode that scores the Hill: what each seat has on it, a king counting two. */
   onHill: number[] | null;
+  /** In a Mode that scores Regions: who owns each of the board's Regions. */
+  owners: (Seat | null)[] | null;
 }

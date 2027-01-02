@@ -10,6 +10,7 @@ import type {
   Seat,
 } from '../../../rules/index.ts';
 import { PieceShape } from './PieceShapes.tsx';
+import { Regions } from './Regions.tsx';
 import { selection, type LaneChoice } from './selection.ts';
 import css from './Board.module.css';
 
@@ -32,6 +33,8 @@ interface Props {
   reveal?: boolean;
   /** Whether the Hill is marked. */
   hill?: boolean;
+  /** Who owns each Region, in a Mode that scores them. */
+  owners?: (Seat | null)[] | null;
   onMove(move: Move): void;
 }
 
@@ -66,6 +69,7 @@ export function Board({
   lastMove,
   reveal = false,
   hill = false,
+  owners = null,
   onMove,
 }: Props) {
   const [picked, setPicked] = useState<CellId | null>(null);
@@ -107,9 +111,11 @@ export function Board({
             last={lastMove !== null && (c.id === lastMove.from || c.id === lastMove.to)}
             target={reach.has(c.id)}
             active={movable.has(c.id) || reach.has(c.id)}
+            tint={owners && c.region !== null ? seats[owners[c.region] ?? -1]?.colour : undefined}
             onTap={() => tap(c.id)}
           />
         ))}
+        {owners ? <Regions board={board} owners={owners} seats={seats} /> : null}
         {reveal ? (
           <AllLanes board={board} pieces={pieces} seats={seats} />
         ) : (
@@ -209,11 +215,13 @@ interface CellProps {
   target: boolean;
   /** Whether a tap here does anything. */
   active: boolean;
+  /** The colour of the Player who owns the cell's Region, where that is shown. */
+  tint?: string;
   onTap(): void;
 }
 
 export function CellView(props: CellProps) {
-  const { board, cell: c, piece, seats, turn, selected, last, target, active, onTap } = props;
+  const { board, cell: c, piece, seats, turn, selected, last, target, active, tint, onTap } = props;
   const points = cellPoints(board, c);
   const button = active
     ? {
@@ -234,6 +242,9 @@ export function CellView(props: CellProps) {
           style={{ fill: `var(--${seats[c.home]?.colour})` }}
           points={points}
         />
+      ) : null}
+      {tint ? (
+        <polygon className={css.tint} style={{ fill: `var(--${tint})` }} points={points} />
       ) : null}
       {c.hill ? (
         <g className={css.hill} data-testid="hill">

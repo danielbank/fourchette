@@ -18,8 +18,10 @@ export interface Cell {
   home: Seat | null;
   /** Whether this is a cell of the Back Row of that Home Side. */
   backRow: boolean;
-  /** Whether this is a cell of the Hill, the central region that certain Modes score. */
+  /** Whether this is a cell of the Hill, the central cells that certain Modes score. */
   hill: boolean;
+  /** Which Region the cell is in, as an index into the board's Regions, or null for none. */
+  region: number | null;
   /** Where the cell's centre is drawn, in cell widths, with seat 0's Home Side at the bottom. */
   x: number;
   y: number;
@@ -39,10 +41,25 @@ export interface Lane {
   zig?: 0 | 1;
 }
 
+/** One of the equal areas the board is divided into, which the Territories Mode scores. */
+export interface Region {
+  cells: CellId[];
+  /** The seat whose Home Side it holds, who owns it as the game starts; null for none. */
+  home: Seat | null;
+}
+
+/** The Regions of a board whose cells each say which one they are in. */
+export function gatherRegions(cells: Cell[], homes: (Seat | null)[]): Region[] {
+  const regions: Region[] = homes.map((home) => ({ cells: [], home }));
+  for (const cell of cells) if (cell.region !== null) regions[cell.region]?.cells.push(cell.id);
+  return regions;
+}
+
 export interface Board {
   /** How many Players this board seats. */
   readonly players: number;
   readonly cells: readonly Cell[];
+  readonly regions: readonly Region[];
   /** How many headings a rook has, and a bishop: four on squares, six on hexagons. */
   readonly rookHeadings: number;
   readonly bishopHeadings: number;
