@@ -1,7 +1,8 @@
-import { createBoard, SUDDEN_DEATH_ROUNDS } from '../../rules/index.ts';
+import { createBoard, MODES, SUDDEN_DEATH_ROUNDS } from '../../rules/index.ts';
 import type { GameView, Player, PlayerView } from '../../rules/index.ts';
 import { send } from '../socket.ts';
 import { Board } from './board/Board.tsx';
+import { modeName, modeNote } from './modeText.ts';
 import { resultText } from './resultText.ts';
 import { seated } from './seated.ts';
 import css from './Game.module.css';
@@ -9,6 +10,7 @@ import css from './Game.module.css';
 export function Game({ view, game }: { view: PlayerView; game: GameView }) {
   const players = seated(view, game);
   const board = createBoard(game.seats.length);
+  const mode = MODES[view.settings.mode];
   const over = view.phase === 'ended';
   const mover = players[game.turn];
   const yours = game.yourSeat === game.turn;
@@ -28,6 +30,7 @@ export function Game({ view, game }: { view: PlayerView; game: GameView }) {
             moves={over ? [] : game.moves}
             lastMove={game.lastMove}
             reveal={over}
+            hill={mode.hill}
             onMove={({ from, to, target, zig, promote }) =>
               void send({ type: 'move', from, to, target, zig, promote })
             }
@@ -36,7 +39,7 @@ export function Game({ view, game }: { view: PlayerView; game: GameView }) {
       </div>
       <aside className={css.rail}>
         <div>
-          <h1>Body Count</h1>
+          <h1>{modeName(view.settings)}</h1>
           <div className={css.meta}>
             {game.suddenDeath > 0
               ? `Sudden Death: extra Round ${game.suddenDeath} of ${SUDDEN_DEATH_ROUNDS}`
@@ -61,18 +64,17 @@ export function Game({ view, game }: { view: PlayerView; game: GameView }) {
               <span className={css.name}>{p.name}</span>
               {seat === game.yourSeat ? <span className={css.tag}>you</span> : null}
               {game.eliminated[seat] ? <span className={css.tag}>out</span> : null}
-              <span className={css.pts}>{game.scores[seat]}</span>
+              {game.onHill?.[seat] ? (
+                <span className={css.onHill} data-testid="on-hill">
+                  {game.onHill[seat]} on the Hill
+                </span>
+              ) : null}
+              {mode.scoreless ? null : <span className={css.pts}>{game.scores[seat]}</span>}
             </li>
           ))}
         </ol>
         {over ? <Ranking view={view} game={game} players={players} /> : null}
-        {over ? null : (
-          <p className={css.note}>
-            {game.round === 1
-              ? 'No piece may be captured in the first round.'
-              : 'A capture scores the price of the piece taken.'}
-          </p>
-        )}
+        {over ? null : <p className={css.note}>{modeNote(view.settings, game)}</p>}
       </aside>
     </div>
   );
@@ -102,7 +104,9 @@ function Ranking({ view, game, players }: { view: PlayerView; game: GameView; pl
             />
             <span className={css.name}>{players[s.seat]?.name}</span>
             {game.eliminated[s.seat] ? <span className={css.tag}>out</span> : null}
-            <span className={css.pts}>{s.score}</span>
+            {MODES[view.settings.mode].scoreless ? null : (
+              <span className={css.pts}>{s.score}</span>
+            )}
           </li>
         ))}
       </ol>

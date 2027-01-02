@@ -13,6 +13,13 @@ npm start        # builds the client and serves the game on http://localhost:300
 
 The lobby shows the address and a QR code for other devices on the same network.
 
+The game is King of the Hill over 25 rounds unless the host's shell says otherwise (the lobby
+cannot choose yet):
+
+```sh
+MODE=lastManOnTheHill ROUNDS=10 npm start   # MODE: kingOfTheHill, lastManOnTheHill, bodyCount
+```
+
 ## Developing
 
 ```sh

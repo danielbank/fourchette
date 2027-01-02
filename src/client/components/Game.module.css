@@ -81,6 +81,19 @@
   font-size: 0.72rem;
   color: var(--ink-dim);
 }
+.onHill {
+  margin-left: auto;
+  font-size: 0.72rem;
+  font-weight: 600;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--hill) 45%, #fff);
+  border: 1px dashed #a87400;
+  white-space: nowrap;
+}
+.onHill + .pts {
+  margin-left: 0;
+}
 .pts {
   margin-left: auto;
   font-family: var(--serif);

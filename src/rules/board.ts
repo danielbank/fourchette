@@ -18,6 +18,8 @@ export interface Cell {
   home: Seat | null;
   /** Whether this is a cell of the Back Row of that Home Side. */
   backRow: boolean;
+  /** Whether this is a cell of the Hill, the central region that certain Modes score. */
+  hill: boolean;
   /** Where the cell's centre is drawn, in cell widths, with seat 0's Home Side at the bottom. */
   x: number;
   y: number;

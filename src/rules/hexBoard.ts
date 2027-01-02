@@ -149,6 +149,8 @@ function hexBoard(sides: number[], corners: boolean): Board {
         shade: ((((q - r) % 3) + 3) % 3) as 0 | 1 | 2,
         home: home.get(id)?.seat ?? null,
         backRow: home.get(id)?.backRow ?? false,
+        // The centre cell, with its ring where the homes are the smaller ones.
+        hill: Math.max(Math.abs(q), Math.abs(r), Math.abs(q + r)) <= (corners ? 0 : 1),
         x: q + r / 2,
         y: (r * Math.sqrt(3)) / 2,
       };

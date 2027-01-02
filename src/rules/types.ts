@@ -19,7 +19,7 @@ export interface Player {
 export type Phase = 'lobby' | 'draft' | 'deploy' | 'play' | 'ended';
 
 /** The Modes that can be played. */
-export type ModeId = 'bodyCount';
+export type ModeId = 'kingOfTheHill' | 'lastManOnTheHill' | 'bodyCount';
 
 export interface Settings {
   mode: ModeId;
@@ -29,7 +29,11 @@ export interface Settings {
   budget: number | null;
 }
 
-export const DEFAULT_SETTINGS: Settings = { mode: 'bodyCount', roundLimit: 25, budget: null };
+export const DEFAULT_SETTINGS: Settings = {
+  mode: 'kingOfTheHill',
+  roundLimit: 25,
+  budget: null,
+};
 
 /** The most extra Rounds a tie for first is played on for. */
 export const SUDDEN_DEATH_ROUNDS = 5;
@@ -67,6 +71,8 @@ export interface Result {
   winners: Seat[];
   /** In a Stalemate: the seat that had pieces and no legal move. */
   stuck?: Seat;
+  /** When the Mode decided it: what decided it, in a sentence. */
+  why?: string;
 }
 
 /** One Player's place in the final ranking. Players level on score share a rank. */
@@ -96,6 +102,13 @@ export interface Game {
   /** Which seats are Eliminated. They keep their score and take no more turns. */
   eliminated: boolean[];
   lastMove: { from: CellId; to: CellId } | null;
+  /** How many moves have been made. */
+  plies: number;
+  /**
+   * Each seat's most recent Touch: the number of the move that last took one of its pieces
+   * onto the Hill from outside it, or null if it never has.
+   */
+  lastTouch: (number | null)[];
   /** The extra Round being played after a tie for first, from 1; 0 before any. */
   suddenDeath: number;
   /** How the game ended, once it has. */
@@ -176,4 +189,6 @@ export interface GameView extends Omit<Game, 'pieces' | 'draft' | 'deploy'> {
   yourSeat: Seat | null;
   /** The viewer's legal moves, when it is their turn. */
   moves: Move[];
+  /** In a Mode that scores the Hill: what each seat has on it, a king counting two. */
+  onHill: number[] | null;
 }

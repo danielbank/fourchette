@@ -1,7 +1,7 @@
 import { deploy, deployReady } from './deploy.ts';
 import { draft, ready } from './draft.ts';
 import { RuleError } from './errors.ts';
-import { move, start, toLobby } from './play.ts';
+import { move, start, startTurn, toLobby } from './play.ts';
 import { COLOURS, MAX_NAME_LENGTH, MAX_PLAYERS } from './types.ts';
 import type { Action, ActionResult, GameState, PlayerId } from './types.ts';
 
@@ -22,8 +22,9 @@ export function applyAction(state: GameState, actor: PlayerId, action: Action): 
       deploy(g, actor, action.cells);
       break;
     case 'ready':
-      if (g.phase === 'deploy') deployReady(g, actor, action.ready);
-      else ready(g, actor, action.ready);
+      if (g.phase !== 'deploy') ready(g, actor, action.ready);
+      // The last Ready of the Deployment begins play, and with it the first Player's turn.
+      else if (deployReady(g, actor, action.ready)) startTurn(g);
       break;
     case 'move':
       move(g, actor, action);

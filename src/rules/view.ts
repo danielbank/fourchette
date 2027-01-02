@@ -1,5 +1,6 @@
 import type { Board, CellId } from './board.ts';
 import { laneOf, type Piece } from './movement.ts';
+import { MODES, onHill } from './modes.ts';
 import { boardOf, legalMoves, startBlocked } from './play.ts';
 import type { GameState, GameView, PieceView, PlayerId, PlayerView } from './types.ts';
 
@@ -40,6 +41,7 @@ function gameView(state: GameState, viewer: PlayerId): GameView | null {
     pieces,
     yourSeat: seat === -1 ? null : seat,
     moves: seat === game.turn ? legalMoves(state) : [],
+    onHill: MODES[state.settings.mode].hill ? onHill(game, board) : null,
   };
 }
 

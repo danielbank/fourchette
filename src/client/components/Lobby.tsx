@@ -5,6 +5,7 @@ import type { Colour, PlayerView } from '../../rules/index.ts';
 import type { ServerInfo } from '../../server/app.ts';
 import { joinAddress } from '../joinAddress.ts';
 import { send } from '../socket.ts';
+import { modeBlurb, modeName } from './modeText.ts';
 import css from './Lobby.module.css';
 
 export function Lobby({ view, server }: { view: PlayerView; server: ServerInfo | null }) {
@@ -71,10 +72,8 @@ function StartCard({ view }: { view: PlayerView }) {
   }
   return (
     <section className={css.card} aria-labelledby="game-title">
-      <h2 id="game-title">Body Count</h2>
-      <p className={css.dim}>
-        {view.settings.roundLimit} rounds. A capture scores the price of the piece taken.
-      </p>
+      <h2 id="game-title">{modeName(view.settings)}</h2>
+      <p className={css.dim}>{modeBlurb(view.settings)}</p>
       {host ? (
         <>
           <button className={css.primary} disabled={view.startBlocked !== null} onClick={start}>

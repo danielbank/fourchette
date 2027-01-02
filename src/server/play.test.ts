@@ -5,6 +5,7 @@ import {
   createBoard,
   type Move,
   type PlayerView,
+  type Settings,
 } from '../rules/index.ts';
 import { startServer, type RunningServer } from './app.ts';
 import { connect, type TestClient } from './testing.ts';
@@ -17,8 +18,8 @@ afterEach(async () => {
 });
 
 /** A server with this many devices joined; the first is the host. */
-async function table(players: number, seed = 1) {
-  server = await startServer({ seed });
+async function table(players: number, seed = 1, settings: Partial<Settings> = {}) {
+  server = await startServer({ seed, settings: { mode: 'bodyCount', ...settings } });
   const devices: TestClient[] = [];
   for (let i = 0; i < players; i++) {
     const c = await connect(server.url, `token-${i}`);
@@ -70,11 +71,15 @@ async function mover(devices: TestClient[]): Promise<{ device: TestClient; view:
  * Each device in turn plays a quiet move if it has one, until the game ends. A greedy table
  * captures whenever it can instead.
  */
-async function playOut(devices: TestClient[], greedy = false) {
+async function playOut(
+  devices: TestClient[],
+  greedy = false,
+  prefer: (m: Move) => boolean = (m) => m.capture === greedy,
+) {
   while (server.table.state.phase === 'play') {
     const { device, view } = await mover(devices);
     const moves = view.game!.moves;
-    const choice = moves.find((m: Move) => m.capture === greedy) ?? moves[0]!;
+    const choice = moves.find(prefer) ?? moves[0]!;
     const { from, to, target, zig, promote } = choice;
     expect(await device.act({ type: 'move', from, to, target, zig, promote })).toEqual({
       ok: true,
@@ -191,6 +196,37 @@ describe('Two devices playing Body Count', () => {
     expect(end!.game?.ranking).toHaveLength(2);
     const anyMove = { type: 'move', from: '1,0', to: '2,2' } as const;
     expect(await devices[0]!.act(anyMove)).toMatchObject({ ok: false });
+  });
+});
+
+describe.each([2, 3, 4, 5])('%i devices playing the Hill Modes', (players) => {
+  const hill = new Set(
+    createBoard(players)
+      .cells.filter((c) => c.hill)
+      .map((c) => c.id),
+  );
+  /** Onto the Hill whenever a move gets there, and never back off it. */
+  const climb = (m: Move) => hill.has(m.to) && !hill.has(m.from);
+
+  it('King of the Hill scores the Hill, and every device sees who is on it', async () => {
+    const devices = await table(players, 1, { mode: 'kingOfTheHill', roundLimit: 12 });
+    const [first] = await begin(devices);
+    expect(first!.game!.onHill).toEqual(Array(players).fill(0));
+    const ends = await playOut(devices, false, climb);
+    const { result, scores, onHill } = ends[0]!.game!;
+    expect(scores.reduce((a, b) => a + b)).toBeGreaterThan(0);
+    expect(onHill!.reduce((a, b) => a + b)).toBeGreaterThan(0);
+    for (const v of ends) expect(v.game).toMatchObject({ result, scores, onHill });
+  });
+
+  it('Last Man on the Hill scores nothing and is won on the Hill', async () => {
+    const devices = await table(players, 1, { mode: 'lastManOnTheHill', roundLimit: 6 });
+    await begin(devices);
+    const ends = await playOut(devices, false, climb);
+    const { result, scores } = ends[0]!.game!;
+    expect(scores).toEqual(Array(players).fill(0));
+    expect(result).toMatchObject({ reason: 'mode', why: expect.stringMatching(/Hill/) });
+    for (const v of ends) expect(v.game!.result).toEqual(result);
   });
 });
 
