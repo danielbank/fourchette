@@ -1,14 +1,14 @@
 /** Starting a game, taking turns, scoring and ending. */
 import type { Board, Seat } from './board.ts';
 import { createBoard } from './boards.ts';
-import { openDeployment } from './deploy.ts';
-import { defaultBudget, forceCap, openDraft } from './draft.ts';
+import { openDeployment, reveal } from './deploy.ts';
+import { defaultBudget, emptyForce, forceCap, openDraft } from './draft.ts';
 import { RuleError } from './errors.ts';
 import { laneOf, movesFrom, pawnOn, PROMOTIONS, type Move, type Piece } from './movement.ts';
 import { pick, shuffle } from './rng.ts';
 import { attacked, lastKing } from './check.ts';
 import { kingMaximum, kingMinimum, kingPromotion, MODES, type Mode } from './modes.ts';
-import { SUDDEN_DEATH_ROUNDS } from './types.ts';
+import { AUTO_PLAY_LIMIT, SUDDEN_DEATH_ROUNDS } from './types.ts';
 import type { Clock, Game, GameState, PlayerId, Result, Standing } from './types.ts';
 
 /** Why the host cannot start yet, or null if they can. */
@@ -57,6 +57,8 @@ export function start(g: GameState, actor: PlayerId): void {
     plies: 0,
     lastTouch: seats.map(() => null),
     outOrder: [],
+    autoPlayed: seats.map(() => 0),
+    setupGrace: null,
     turnStarted: null,
     banks: bankOf(g.settings.clock, seats.length),
     owners: createBoard(seats.length).regions.map((region) => region.home),
@@ -120,6 +122,7 @@ export function move(g: GameState, actor: PlayerId, choice: MoveChoice): void {
   if (game.seats[game.turn] !== actor) throw new RuleError('It is not your turn');
   const chosen = chosenMove(g, choice);
   const { from, to } = chosen;
+  game.autoPlayed[game.turn] = 0;
   const mode = modeOf(g);
 
   const board = boardOf(g);
@@ -217,9 +220,52 @@ export function forfeitTurn(g: GameState): void {
 export function autoMove(g: GameState): void {
   const { game } = g;
   if (g.phase !== 'play' || !game) return;
+  const seat = game.turn;
   const moves = legalMoves(g);
   const chosen = moves[pick(g, moves.length)];
-  if (chosen) move(g, game.seats[game.turn]!, chosen);
+  if (!chosen) return;
+  const played = (game.autoPlayed[seat] ?? 0) + 1;
+  move(g, game.seats[seat]!, chosen);
+  game.autoPlayed[seat] = played;
+  // Too many in a row, and the Player is removed as if they had resigned.
+  if (played >= AUTO_PLAY_LIMIT && g.phase === 'play' && !game.eliminated[seat]) leave(g, seat);
+}
+
+/**
+ * A Player leaves the game, however it came about: Eliminated, their pieces removed and scoring
+ * for nobody, their score kept. Before play there is nothing of theirs to remove, and the
+ * others go on without them.
+ */
+export function leave(g: GameState, seat: Seat): void {
+  const { game } = g;
+  if (!game) return;
+  if (g.phase === 'play') {
+    if (game.turn === seat) return forfeitTurn(g);
+    clear(game.pieces, seat);
+    eliminate(game, seat);
+    decided(g, game);
+    return;
+  }
+  eliminate(game, seat);
+  game.draft.forces[seat] = emptyForce();
+  game.draft.ready[seat] = true;
+  game.deploy.placed[seat] = {};
+  game.deploy.ready[seat] = true;
+  if (onePlayerLeft(g, game)) return;
+  // If they were the last to be waited on, the step ends as if they had readied.
+  if (g.phase === 'draft' && game.draft.ready.every(Boolean)) g.phase = 'deploy';
+  else if (g.phase === 'deploy' && game.deploy.ready.every(Boolean)) {
+    reveal(g, game);
+    beginPlay(g);
+  }
+}
+
+/** Play begins with the first Player still in the game. */
+export function beginPlay(g: GameState): void {
+  const { game } = g;
+  if (g.phase !== 'play' || !game) return;
+  while (game.eliminated[game.turn]) game.turn = (game.turn + 1) % game.seats.length;
+  startTurn(g);
 }
 
 function mated(g: GameState, board: Board, game: Game): boolean {

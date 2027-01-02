@@ -5,20 +5,40 @@
  */
 import { deployTimeUp } from './deploy.ts';
 import { draftTimeUp } from './draft.ts';
-import { autoMove, forfeitTurn, startTurn } from './play.ts';
-import type { GameState } from './types.ts';
+import { autoMove, beginPlay, forfeitTurn } from './play.ts';
+import { AWAY_GRACE, type GameState } from './types.ts';
 
 /** When something next happens by itself, or null if nothing is running. */
 export function nextDeadline(g: GameState): number | null {
   const { game } = g;
   if (!game) return null;
-  if (g.phase === 'draft') return game.draft.deadline;
-  if (g.phase === 'deploy') return game.deploy.deadline;
+  if (g.phase === 'draft') return sooner(game.draft.deadline, graceEnd(game.setupGrace));
+  if (g.phase === 'deploy') return sooner(game.deploy.deadline, graceEnd(game.setupGrace));
   if (g.phase !== 'play' || game.turnStarted === null) return null;
   const { clock } = g.settings;
   if (clock.kind === 'fixed') return game.turnStarted + clock.ms;
   if (clock.kind === 'bank') return game.turnStarted + (game.banks?.[game.turn] ?? 0);
-  return null;
+  // With no Clock, only a Player whose device is away is hurried: from when their turn began,
+  // or from when they went if that was later.
+  const away = g.players.find((p) => p.id === game.seats[game.turn])?.away ?? null;
+  return away === null ? null : graceEnd(Math.max(game.turnStarted, away));
+}
+
+const graceEnd = (since: number | null) => (since === null ? null : since + AWAY_GRACE);
+
+function sooner(a: number | null, b: number | null): number | null {
+  if (a === null || b === null) return a ?? b;
+  return Math.min(a, b);
+}
+
+/** In the Draft and the Deployment: whether everyone still to ready is away. */
+function waitingOnAway(g: GameState): boolean {
+  const { game } = g;
+  if (!game || (g.phase !== 'draft' && g.phase !== 'deploy')) return false;
+  const ready = g.phase === 'draft' ? game.draft.ready : game.deploy.ready;
+  const waitedOn = game.seats.filter((_, seat) => !ready[seat]);
+  const here = (id: string) => g.players.find((p) => p.id === id)?.away === null;
+  return waitedOn.length > 0 && !waitedOn.some(here);
 }
 
 /** Where the game stands, to tell afterwards whether a phase or a turn has begun. */
@@ -41,6 +61,9 @@ export function settle(g: GameState, before: Mark, at: number): void {
   if (opened && g.phase === 'draft') game.draft.deadline = timer === null ? null : at + timer;
   if (opened && g.phase === 'deploy') game.deploy.deadline = timer === null ? null : at + timer;
   if (g.phase === 'play' && (opened || mark(g).turn !== before.turn)) game.turnStarted = at;
+  // Once everyone else is Ready, a Player who is away is waited for only so long.
+  if (!waitingOnAway(g)) game.setupGrace = null;
+  else if (opened || game.setupGrace === null) game.setupGrace = at;
 }
 
 /** The time a move took comes off its Player's bank. */
@@ -66,10 +89,11 @@ function timeUp(g: GameState): void {
   if (g.phase === 'draft') return draftTimeUp(g);
   if (g.phase === 'deploy') {
     deployTimeUp(g);
-    return startTurn(g);
+    return beginPlay(g);
   }
-  // A Fixed Clock moves for the Player, who stays in. An empty bank puts them out.
-  if (g.settings.clock.kind === 'fixed') return autoMove(g);
+  // An empty bank puts its Player out. A Fixed Clock, or the wait for a Player who is away,
+  // moves for the Player, who stays in.
+  if (g.settings.clock.kind !== 'bank') return autoMove(g);
   if (game.banks) game.banks[game.turn] = 0;
   forfeitTurn(g);
 }

@@ -6,6 +6,7 @@ export { createBoard } from './boards.ts';
 export { lanePath, laneOf, movesFrom, PROMOTIONS } from './movement.ts';
 export { legalMoves } from './play.ts';
 export { nextDeadline } from './clock.ts';
+export { presence } from './leaving.ts';
 export {
   kingMaximum,
   kingMinimum,

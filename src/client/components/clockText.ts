@@ -1,3 +1,7 @@
+/** What the Draft and the Deployment are counting down to. */
+export const setupLabel = (game: { setupGrace: number | null }) =>
+  game.setupGrace === null ? 'Setup Timer' : 'Waiting for away Players';
+
 /** Time as a Clock shows it: minutes and seconds, a started second still showing. */
 export function clockText(ms: number): string {
   const seconds = Math.ceil(Math.max(0, ms) / 1000);

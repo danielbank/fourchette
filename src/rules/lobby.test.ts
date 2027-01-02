@@ -9,7 +9,7 @@ function play(state: GameState, ...steps: [string, Action][]): GameState {
 describe('Joining the table', () => {
   it('a Player joins with a name and a colour and appears in the list', () => {
     const g = play(newGame(), ['a', { type: 'join', name: 'Ada', colour: 'red' }]);
-    expect(g.players).toEqual([{ id: 'a', name: 'Ada', colour: 'red' }]);
+    expect(g.players).toEqual([{ id: 'a', name: 'Ada', colour: 'red', away: null }]);
   });
 
   it('the first Player to join is the host', () => {

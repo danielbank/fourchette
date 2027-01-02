@@ -14,7 +14,9 @@ import {
 } from '../../rules/index.ts';
 import { send } from '../socket.ts';
 import { Board } from './board/Board.tsx';
+import { setupLabel } from './clockText.ts';
 import { Countdown } from './Countdown.tsx';
+import { Leaving } from './Leaving.tsx';
 import { PieceShape } from './board/PieceShapes.tsx';
 import { modeName } from './modeText.ts';
 import { seated } from './seated.ts';
@@ -40,7 +42,7 @@ export function Draft({ view, game }: { view: PlayerView; game: GameView }) {
             {modeName(view.settings)} · {players.length} players
           </div>
           <div className={css.meta}>
-            <Countdown view={view} label="Setup Timer" />
+            <Countdown view={view} label={setupLabel(game)} />
           </div>
         </div>
         {seat !== null && force ? (
@@ -67,6 +69,7 @@ export function Draft({ view, game }: { view: PlayerView; game: GameView }) {
                 <span className={css.swatch} style={{ background: `var(--${p.colour})` }} />
                 <span className={css.name}>{p.name}</span>
                 {s === seat ? <span className={css.tag}>you</span> : null}
+                {p.away === null ? null : <span className={css.tag}>away</span>}
                 {s === game.first ? <span className={css.tag}>moves first</span> : null}
                 <span className={game.draft.ready[s] ? css.ready : css.busy}>
                   {game.draft.ready[s] ? 'Ready' : 'Drafting'}
@@ -79,6 +82,7 @@ export function Draft({ view, game }: { view: PlayerView; game: GameView }) {
             are revealed together when everyone is Ready.
           </p>
         </section>
+        <Leaving view={view} game={game} />
       </aside>
       <div className={css.play}>
         <div className={css.boardwrap}>

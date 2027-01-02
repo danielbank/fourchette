@@ -35,6 +35,7 @@ function drafting(g: GameState, actor: PlayerId): { game: Game; seat: Seat } {
   if (g.phase !== 'draft' || !game) throw new RuleError('The Draft is not open');
   const seat = game.seats.indexOf(actor);
   if (seat === -1) throw new RuleError('You are not in this game');
+  if (game.eliminated[seat]) throw new RuleError('You are out of the game');
   return { game, seat };
 }
 

@@ -1,0 +1,51 @@
+.leaving {
+  margin-top: auto;
+  font-size: 0.85rem;
+}
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.ask p {
+  margin: 0 0 8px;
+  color: var(--ink-dim);
+  line-height: 1.4;
+}
+.quiet,
+.danger {
+  border-radius: 999px;
+  padding: 8px 14px;
+  min-height: 40px;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.quiet {
+  background: transparent;
+  color: var(--ink);
+  border: 1px solid var(--line);
+}
+.danger {
+  background: var(--danger);
+  color: var(--paper);
+  border: 1px solid var(--danger);
+}
+.quiet:focus-visible,
+.danger:focus-visible {
+  outline: 3px solid var(--hill);
+  outline-offset: 2px;
+}
+.error {
+  margin: 8px 0 0;
+  color: var(--danger);
+}
+@media (max-width: 700px) {
+  .leaving {
+    margin-top: 0;
+  }
+  .quiet,
+  .danger {
+    padding: 6px 12px;
+  }
+}

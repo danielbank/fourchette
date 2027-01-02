@@ -35,6 +35,7 @@ export function Lobby({ view, server }: { view: PlayerView; server: ServerInfo |
                 <span className={css.name}>{p.name}</span>
                 {p.id === view.hostId ? <span className={css.tag}>host</span> : null}
                 {p.id === view.you ? <span className={css.tag}>you</span> : null}
+                {p.away === null ? null : <span className={css.tag}>away</span>}
               </li>
             ))}
           </ol>

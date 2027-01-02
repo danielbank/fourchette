@@ -14,6 +14,7 @@ function deploying(g: GameState, actor: PlayerId): { game: Game; seat: Seat } {
   if (g.phase !== 'deploy' || !game) throw new RuleError('The Deployment is not open');
   const seat = game.seats.indexOf(actor);
   if (seat === -1) throw new RuleError('You are not in this game');
+  if (game.eliminated[seat]) throw new RuleError('You are out of the game');
   return { game, seat };
 }
 
@@ -62,7 +63,7 @@ export function deployReady(g: GameState, actor: PlayerId, on: boolean): boolean
 }
 
 /** Every arrangement is revealed together, and play begins. */
-function reveal(g: GameState, game: Game): void {
+export function reveal(g: GameState, game: Game): void {
   game.deploy.placed.forEach((cells, owner) => {
     for (const [cell, type] of Object.entries(cells)) game.pieces[cell] = { type, owner };
   });
