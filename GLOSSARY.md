@@ -90,6 +90,10 @@ _Avoid_: Overtime, tiebreak
 The lobby's limit on thinking time: either a bank of time per **Player** for the whole game or a fixed time per turn.
 _Avoid_: Timer, time control
 
+**Setup Timer**:
+The lobby's limit on the **Draft** and, separately, on the **Deployment**. When it runs out the game finishes the step for whoever is not **Ready**.
+_Avoid_: Draft clock, countdown
+
 **Target**:
 The one other **Player**'s **Home Side** a pawn is travelling to, where it promotes. A pawn's target never changes, and only its owner knows it.
 _Avoid_: Destination, goal, objective

@@ -2,6 +2,8 @@ import { createBoard, MODES, SUDDEN_DEATH_ROUNDS } from '../../rules/index.ts';
 import type { GameView, Player, PlayerView } from '../../rules/index.ts';
 import { send } from '../socket.ts';
 import { Board } from './board/Board.tsx';
+import { clockText } from './clockText.ts';
+import { Countdown } from './Countdown.tsx';
 import { modeName, modeNote } from './modeText.ts';
 import { resultText } from './resultText.ts';
 import { seated } from './seated.ts';
@@ -52,8 +54,11 @@ export function Game({ view, game }: { view: PlayerView; game: GameView }) {
             · {players.length} players
           </div>
         </div>
-        <div className={css.turn} aria-live="polite" data-testid="status">
-          {status}
+        <div className={css.turn}>
+          <span aria-live="polite" data-testid="status">
+            {status}
+          </span>
+          {game.banks ? null : <Countdown view={view} />}
         </div>
         <ol className={css.scores} aria-label="Scoreboard">
           {players.map((p, seat) => (
@@ -90,6 +95,15 @@ export function Game({ view, game }: { view: PlayerView; game: GameView }) {
               {game.owners ? (
                 <span className={css.holds} data-testid="regions-owned">
                   {regionsText(game.owners.filter((owner) => owner === seat).length)}
+                </span>
+              ) : null}
+              {game.banks ? (
+                <span className={css.bank} data-testid="bank">
+                  {!over && seat === game.turn ? (
+                    <Countdown view={view} />
+                  ) : (
+                    clockText(game.banks[seat] ?? 0)
+                  )}
                 </span>
               ) : null}
               {mode.scoreless ? null : <span className={css.pts}>{game.scores[seat]}</span>}

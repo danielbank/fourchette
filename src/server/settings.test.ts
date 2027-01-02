@@ -17,6 +17,22 @@ describe('Settings from the environment', () => {
     expect(settingsFromEnv({ ROUNDS: 'none' })).toEqual({ roundLimit: null });
   });
 
+  it('takes a Clock and a Setup Timer', () => {
+    expect(settingsFromEnv({ CLOCK: 'blitz', SETUP_TIMER: '2' })).toEqual({
+      clock: { kind: 'bank', ms: 300_000 },
+      setupTimer: 120_000,
+    });
+    expect(settingsFromEnv({ CLOCK: 'fixed30', SETUP_TIMER: 'off' })).toEqual({
+      clock: { kind: 'fixed', ms: 30_000 },
+      setupTimer: null,
+    });
+  });
+
+  it('refuses a Clock that does not exist and a Setup Timer that is not a time', () => {
+    expect(() => settingsFromEnv({ CLOCK: 'hourglass' })).toThrow(/bullet/);
+    expect(() => settingsFromEnv({ SETUP_TIMER: 'soon' })).toThrow(/SETUP_TIMER/);
+  });
+
   it('refuses a Mode that does not exist, naming the ones that do', () => {
     expect(() => settingsFromEnv({ MODE: 'toString' })).toThrow(/kingOfTheHill/);
   });

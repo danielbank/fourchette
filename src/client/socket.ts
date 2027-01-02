@@ -25,16 +25,18 @@ export const socket = io({ auth: { token: seatToken() } });
 export interface Connection {
   view: PlayerView | null;
   server: ServerInfo | null;
+  /** When the view arrived, by this device's own steady clock. */
+  arrived: number;
 }
 
-let latest: Connection = { view: null, server: null };
+let latest: Connection = { view: null, server: null, arrived: 0 };
 const listeners = new Set<() => void>();
 function set(next: Connection) {
   latest = next;
   for (const l of listeners) l();
 }
 
-socket.on('view', (view: PlayerView) => set({ ...latest, view }));
+socket.on('view', (view: PlayerView) => set({ ...latest, view, arrived: performance.now() }));
 socket.on('server', (server: ServerInfo) => set({ ...latest, server }));
 
 export const connectionStore = {

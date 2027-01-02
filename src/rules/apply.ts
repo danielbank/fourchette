@@ -1,3 +1,4 @@
+import { charge, mark, runDown, settle } from './clock.ts';
 import { deploy, deployReady } from './deploy.ts';
 import { draft, ready } from './draft.ts';
 import { RuleError } from './errors.ts';
@@ -6,8 +7,16 @@ import { COLOURS, MAX_NAME_LENGTH, MAX_PLAYERS } from './types.ts';
 import type { Action, ActionResult, GameState, PlayerId } from './types.ts';
 
 /** The rules engine's action seam: the next state, leaving the one given untouched. */
-export function applyAction(state: GameState, actor: PlayerId, action: Action): ActionResult {
+export function applyAction(
+  state: GameState,
+  actor: PlayerId,
+  action: Action,
+  now = 0,
+): ActionResult {
   const g = structuredClone(state);
+  // Whatever came due before this action happened first.
+  runDown(g, now);
+  const before = mark(g);
   switch (action?.type) {
     case 'join':
       join(g, actor, action);
@@ -27,6 +36,7 @@ export function applyAction(state: GameState, actor: PlayerId, action: Action): 
       else if (deployReady(g, actor, action.ready)) startTurn(g);
       break;
     case 'move':
+      charge(g, now);
       move(g, actor, action);
       break;
     case 'toLobby':
@@ -35,6 +45,14 @@ export function applyAction(state: GameState, actor: PlayerId, action: Action): 
     default:
       throw new RuleError('There is no such action');
   }
+  settle(g, before, now);
+  return { state: g };
+}
+
+/** Time passing with nobody acting: whatever has come due by now is carried out. */
+export function expire(state: GameState, now: number): ActionResult {
+  const g = structuredClone(state);
+  runDown(g, now);
   return { state: g };
 }
 

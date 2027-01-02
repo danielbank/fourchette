@@ -9,7 +9,7 @@ import { pick, shuffle } from './rng.ts';
 import { attacked, lastKing } from './check.ts';
 import { kingMaximum, kingMinimum, kingPromotion, MODES, type Mode } from './modes.ts';
 import { SUDDEN_DEATH_ROUNDS } from './types.ts';
-import type { Game, GameState, PlayerId, Result, Standing } from './types.ts';
+import type { Clock, Game, GameState, PlayerId, Result, Standing } from './types.ts';
 
 /** Why the host cannot start yet, or null if they can. */
 export function startBlocked(g: GameState): string | null {
@@ -57,6 +57,8 @@ export function start(g: GameState, actor: PlayerId): void {
     plies: 0,
     lastTouch: seats.map(() => null),
     outOrder: [],
+    turnStarted: null,
+    banks: bankOf(g.settings.clock, seats.length),
     owners: createBoard(seats.length).regions.map((region) => region.home),
     suddenDeath: 0,
     result: null,
@@ -193,6 +195,31 @@ export function startTurn(g: GameState): void {
   if (ruled) return end(g, game, { reason: 'mode', ...ruled });
   if (legalMoves(g).length === 0)
     end(g, game, { reason: 'stalemate', winners: [], stuck: game.turn });
+}
+
+/** With a banked Clock every seat starts with the whole bank. */
+function bankOf(clock: Clock, seats: number): number[] | null {
+  return clock.kind === 'bank' ? Array.from({ length: seats }, () => clock.ms) : null;
+}
+
+/** The Player whose turn it is goes out: their pieces leave the board, and play passes on. */
+export function forfeitTurn(g: GameState): void {
+  const { game } = g;
+  if (g.phase !== 'play' || !game) return;
+  clear(game.pieces, game.turn);
+  eliminate(game, game.turn);
+  if (decided(g, game)) return;
+  if (roundOver(game) && lastRoundDecides(g, game)) return;
+  startTurn(g);
+}
+
+/** A legal move is made for the Player whose turn it is, picked at random. */
+export function autoMove(g: GameState): void {
+  const { game } = g;
+  if (g.phase !== 'play' || !game) return;
+  const moves = legalMoves(g);
+  const chosen = moves[pick(g, moves.length)];
+  if (chosen) move(g, game.seats[game.turn]!, chosen);
 }
 
 function mated(g: GameState, board: Board, game: Game): boolean {

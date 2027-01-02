@@ -27,6 +27,26 @@ export type ModeId =
   | 'classicChess'
   | 'bodyCount';
 
+/** The limit on thinking time: none, a bank for the whole game, or a fixed time for every turn. */
+export type Clock = { kind: 'none' } | { kind: 'bank'; ms: number } | { kind: 'fixed'; ms: number };
+
+const SECOND = 1000;
+const MINUTE = 60 * SECOND;
+
+/** The Clocks the lobby offers. */
+export const CLOCKS = {
+  none: { kind: 'none' },
+  bullet: { kind: 'bank', ms: MINUTE },
+  blitz: { kind: 'bank', ms: 5 * MINUTE },
+  rapid: { kind: 'bank', ms: 10 * MINUTE },
+  fixed15: { kind: 'fixed', ms: 15 * SECOND },
+  fixed30: { kind: 'fixed', ms: 30 * SECOND },
+  fixed60: { kind: 'fixed', ms: 60 * SECOND },
+} as const satisfies Record<string, Clock>;
+
+/** The Setup Timers the lobby offers, in milliseconds. */
+export const SETUP_TIMERS = [1, 2, 3, 5].map((minutes) => minutes * MINUTE);
+
 export interface Settings {
   mode: ModeId;
   /** The game ends after the last Player's turn of this Round; null for no limit. */
@@ -39,6 +59,9 @@ export interface Settings {
   kingMaximum: number | null;
   /** Whether a pawn may promote to a king; null for the Mode's own default. */
   kingPromotion: boolean | null;
+  clock: Clock;
+  /** How long the Draft may take, and then the Deployment, in milliseconds; null for no limit. */
+  setupTimer: number | null;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -48,6 +71,8 @@ export const DEFAULT_SETTINGS: Settings = {
   kingMinimum: null,
   kingMaximum: null,
   kingPromotion: null,
+  clock: CLOCKS.none,
+  setupTimer: null,
 };
 
 /** The most extra Rounds a tie for first is played on for. */
@@ -63,6 +88,8 @@ export interface Draft {
   forces: Force[];
   /** Which seats are Ready. Public. */
   ready: boolean[];
+  /** When the Setup Timer ends the Draft, or null if it is off. */
+  deadline: number | null;
 }
 
 /** Pieces of one Player's Force on cells of their home. */
@@ -73,6 +100,8 @@ export interface Deployment {
   placed: Arrangement[];
   /** Which seats are Ready. Public. */
   ready: boolean[];
+  /** When the Setup Timer ends the Deployment, or null if it is off. */
+  deadline: number | null;
 }
 
 /** How a game ended, and for whom. */
@@ -124,6 +153,10 @@ export interface Game {
    * onto the Hill from outside it, or null if it never has.
    */
   lastTouch: (number | null)[];
+  /** When the turn being played started, by the server's time; null before play. */
+  turnStarted: number | null;
+  /** With a banked Clock: the time each seat has left, in milliseconds. */
+  banks: number[] | null;
   /** The Eliminated seats, in the order they went out. */
   outOrder: Seat[];
   /** Who owns each of the board's Regions: a seat, or null for nobody. */
@@ -182,6 +215,10 @@ export interface PlayerView {
   startBlocked: string | null;
   /** In the Draft: why the viewer cannot be Ready yet, or null if they can or already are. */
   draftBlocked: string | null;
+  /** The server's time as this view was made, to count down against. */
+  now: number;
+  /** When the Setup Timer or the mover's Clock next runs out, or null if neither is running. */
+  deadline: number | null;
   game: GameView | null;
 }
 

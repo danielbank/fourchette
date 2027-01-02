@@ -19,6 +19,8 @@ cannot choose yet):
 ```sh
 MODE=lastManOnTheHill ROUNDS=10 npm start   # MODE: kingOfTheHill, lastManOnTheHill, territories,
                                             #       reverseCaptureTheFlag, classicChess, bodyCount
+CLOCK=blitz SETUP_TIMER=2 npm start         # CLOCK: none, bullet, blitz, rapid, fixed15, fixed30,
+                                            #        fixed60; SETUP_TIMER: minutes, or off
 ```
 
 ## Developing

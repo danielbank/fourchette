@@ -1,0 +1,12 @@
+.clock {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.label {
+  font-weight: 400;
+  color: var(--ink-dim);
+}
+.low {
+  color: var(--danger);
+}

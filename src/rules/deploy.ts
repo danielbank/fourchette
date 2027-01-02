@@ -6,7 +6,7 @@ import { RuleError } from './errors.ts';
 import type { Arrangement, Deployment, Force, Game, GameState, PlayerId } from './types.ts';
 
 export function openDeployment(seats: PlayerId[]): Deployment {
-  return { placed: seats.map(() => ({})), ready: seats.map(() => false) };
+  return { placed: seats.map(() => ({})), ready: seats.map(() => false), deadline: null };
 }
 
 function deploying(g: GameState, actor: PlayerId): { game: Game; seat: Seat } {
@@ -57,13 +57,33 @@ export function deployReady(g: GameState, actor: PlayerId, on: boolean): boolean
     throw new RuleError('Place every piece before you are Ready');
   game.deploy.ready[seat] = on === true;
   if (!game.deploy.ready.every(Boolean)) return false;
+  reveal(g, game);
+  return true;
+}
 
-  // Every arrangement is revealed together, and play begins.
+/** Every arrangement is revealed together, and play begins. */
+function reveal(g: GameState, game: Game): void {
   game.deploy.placed.forEach((cells, owner) => {
     for (const [cell, type] of Object.entries(cells)) game.pieces[cell] = { type, owner };
   });
   g.phase = 'play';
-  return true;
+}
+
+/**
+ * The Setup Timer has run out. What a Player has not placed is placed for them, pawns on the
+ * frontmost free cells and the rest on the rearmost, and play begins.
+ */
+export function deployTimeUp(g: GameState): void {
+  const { game } = g;
+  if (g.phase !== 'deploy' || !game) return;
+  const board = createBoard(game.seats.length);
+  game.seats.forEach((_, seat) => {
+    if (game.deploy.ready[seat]) return;
+    const force = game.draft.forces[seat]!;
+    game.deploy.placed[seat] = autoDeployment(board, seat, force, game.deploy.placed[seat]);
+    game.deploy.ready[seat] = true;
+  });
+  reveal(g, game);
 }
 
 /** The cells of one row of a home, from its middle outward. */
