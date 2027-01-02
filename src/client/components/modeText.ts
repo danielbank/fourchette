@@ -11,6 +11,8 @@ export function modeBlurb(settings: Settings): string {
       return `${rounds} Start your turn with the most on the Hill to score a point. A king counts two.`;
     case 'lastManOnTheHill':
       return `${rounds} Nothing is scored. After the last round, the first Player to start a turn alone on the Hill wins.`;
+    case 'territories':
+      return `${rounds} Start your turn as the only Player in a Region to own it. Every Region you own scores a point each turn.`;
     case 'bodyCount':
       return `${rounds} A capture scores the price of the piece taken.`;
   }
@@ -26,6 +28,8 @@ export function modeNote(settings: Settings, at: { round: number; suddenDeath: n
       return at.suddenDeath > 0
         ? `Start your turn alone on the Hill to win. After ${SUDDEN_DEATH_ROUNDS} extra Rounds, the most on the Hill wins.`
         : `Nothing is scored. After Round ${settings.roundLimit}, the first Player to start a turn alone on the Hill wins.`;
+    case 'territories':
+      return 'Start your turn as the only Player in a Region to own it. Every Region you own scores a point each turn, and owning them all wins.';
     case 'bodyCount':
       return 'A capture scores the price of the piece taken.';
   }

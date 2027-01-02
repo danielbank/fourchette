@@ -31,6 +31,7 @@ export function Game({ view, game }: { view: PlayerView; game: GameView }) {
             lastMove={game.lastMove}
             reveal={over}
             hill={mode.hill}
+            owners={game.owners}
             onMove={({ from, to, target, zig, promote }) =>
               void send({ type: 'move', from, to, target, zig, promote })
             }
@@ -69,6 +70,11 @@ export function Game({ view, game }: { view: PlayerView; game: GameView }) {
                   {game.onHill[seat]} on the Hill
                 </span>
               ) : null}
+              {game.owners ? (
+                <span className={css.holds} data-testid="regions-owned">
+                  {regionsText(game.owners.filter((owner) => owner === seat).length)}
+                </span>
+              ) : null}
               {mode.scoreless ? null : <span className={css.pts}>{game.scores[seat]}</span>}
             </li>
           ))}
@@ -79,6 +85,8 @@ export function Game({ view, game }: { view: PlayerView; game: GameView }) {
     </div>
   );
 }
+
+const regionsText = (n: number) => `${n} ${n === 1 ? 'Region' : 'Regions'}`;
 
 function Ranking({ view, game, players }: { view: PlayerView; game: GameView; players: Player[] }) {
   const ranking = game.ranking ?? [];

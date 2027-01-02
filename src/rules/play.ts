@@ -45,6 +45,7 @@ export function start(g: GameState, actor: PlayerId): void {
     lastMove: null,
     plies: 0,
     lastTouch: seats.map(() => null),
+    owners: createBoard(seats.length).regions.map((region) => region.home),
     suddenDeath: 0,
     result: null,
     ranking: null,
@@ -151,12 +152,15 @@ function moved(board: Board, piece: Piece, chosen: Move): Piece {
   return pawnOn(board.advance(chosen.from, chosen.to, lane));
 }
 
-/** Outside Classic Chess, a Player with no pieces left is Eliminated. */
+/** Outside Classic Chess, a Player with no pieces left is Eliminated: their Regions become unowned. */
 function eliminateEmptyHanded(game: Game): void {
   const holding = new Set(Object.values(game.pieces).map((p) => p.owner));
   game.seats.forEach((_, seat) => {
     if (!holding.has(seat)) game.eliminated[seat] = true;
   });
+  game.owners = game.owners.map((owner) =>
+    owner !== null && game.eliminated[owner] ? null : owner,
+  );
 }
 
 /** The seats with the best score. */
@@ -175,7 +179,8 @@ function onePlayerLeft(g: GameState, game: Game): boolean {
   const [seat] = alive;
   if (seat !== undefined) {
     const roundsLeft = Math.max(0, g.settings.roundLimit - game.round);
-    game.scores[seat]! += modeOf(g).survivorCredit?.({ game, seat, roundsLeft }) ?? 0;
+    game.scores[seat]! +=
+      modeOf(g).survivorCredit?.({ game, board: boardOf(g), seat, roundsLeft }) ?? 0;
   }
   const tied = leaders(game.scores);
   const settled = tied.length > 1 && modeOf(g).breakTie?.({ game, board: boardOf(g), tied });

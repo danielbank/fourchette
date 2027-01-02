@@ -1,5 +1,12 @@
 /** Hexagon cells on a six-sided board, seven cells to a side: the board for three, five and six Players. */
-import type { Board, Cell, CellId, Lane, Seat } from './board.ts';
+import {
+  gatherRegions,
+  type Board,
+  type Cell,
+  type CellId,
+  type Lane,
+  type Seat,
+} from './board.ts';
 import { COSTS } from './costs.ts';
 
 /** Cells along each side of the board. */
@@ -138,6 +145,19 @@ function hexBoard(sides: number[], corners: boolean): Board {
     }),
   );
 
+  /**
+   * The Regions: six wedges meeting at the centre cell, one behind each side. Seen from the
+   * bottom side, its wedge is everything between the lines of cells from the centre to the
+   * side's two corners, with the line on the left; the line on the right is the next wedge's.
+   */
+  const regionOf = (q: number, r: number): number | null => {
+    for (let side = 0; side < 6; side++) {
+      const [lq, lr] = turned([q, r], (6 - side) % 6);
+      if (lq < 0 && lq + lr >= 0) return side;
+    }
+    return null;
+  };
+
   const cells: Cell[] = [];
   const at = new Map<CellId, { cell: Cell; q: number; r: number }>();
   for (let r = -RADIUS; r <= RADIUS; r++) {
@@ -151,6 +171,7 @@ function hexBoard(sides: number[], corners: boolean): Board {
         backRow: home.get(id)?.backRow ?? false,
         // The centre cell, with its ring where the homes are the smaller ones.
         hill: Math.max(Math.abs(q), Math.abs(r), Math.abs(q + r)) <= (corners ? 0 : 1),
+        region: regionOf(q, r),
         x: q + r / 2,
         y: (r * Math.sqrt(3)) / 2,
       };
@@ -185,6 +206,11 @@ function hexBoard(sides: number[], corners: boolean): Board {
   return {
     players: sides.length,
     cells,
+    // The wedge behind a Player's side is theirs as the game starts.
+    regions: gatherRegions(
+      cells,
+      Array.from({ length: 6 }, (_, side) => (sides.includes(side) ? sides.indexOf(side) : null)),
+    ),
     rookHeadings: 6,
     bishopHeadings: 6,
     // A knight has twelve landing cells here, and costs one more.

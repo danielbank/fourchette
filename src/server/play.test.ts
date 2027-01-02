@@ -230,6 +230,21 @@ describe.each([2, 3, 4, 5])('%i devices playing the Hill Modes', (players) => {
   });
 });
 
+describe.each([2, 3, 4, 6])('%i devices playing Territories', (players) => {
+  it('every device sees who owns each Region, and the Regions are scored', async () => {
+    const devices = await table(players, 1, { mode: 'territories', roundLimit: 4 });
+    const [first] = await begin(devices);
+    const regions = createBoard(players).regions;
+    expect(first!.game!.owners).toEqual(regions.map((r) => r.home));
+    const ends = await playOut(devices);
+    const { result, scores, owners } = ends[0]!.game!;
+    expect(owners).toHaveLength(regions.length);
+    // Nobody left home for long, so everyone scored their own Region every turn.
+    expect(Math.min(...scores)).toBeGreaterThan(0);
+    for (const v of ends) expect(v.game).toMatchObject({ result, scores, owners });
+  });
+});
+
 describe.each([2, 3, 4, 6])('%i devices capturing whenever they can', (players) => {
   it('the game ends for every device with the same result, and every Target shown', async () => {
     const devices = await table(players);

@@ -37,6 +37,23 @@
 .home.backRow {
   opacity: 0.4;
 }
+.tint {
+  opacity: 0.16;
+  pointer-events: none;
+}
+.regions {
+  pointer-events: none;
+  fill: none;
+  stroke-linecap: round;
+}
+.regions .owned {
+  stroke-width: 0.075;
+}
+.regions .unowned {
+  stroke: var(--ink-dim);
+  stroke-width: 0.045;
+  stroke-dasharray: 0.12 0.14;
+}
 .hill {
   display: none;
   pointer-events: none;
@@ -63,7 +80,7 @@
 .selected {
   fill: none;
   stroke: var(--ink);
-  stroke-width: 0.09;
+  stroke-width: 0.075;
   stroke-linejoin: round;
   pointer-events: none;
 }
@@ -85,7 +102,7 @@
 .capture {
   fill: none;
   stroke: var(--danger);
-  stroke-width: 0.09;
+  stroke-width: 0.075;
   pointer-events: none;
 }
 .active {
@@ -126,7 +143,7 @@
 .revealed polyline {
   fill: none;
   stroke: var(--pc);
-  stroke-width: 0.09;
+  stroke-width: 0.075;
   stroke-dasharray: 0.02 0.19;
   stroke-linecap: round;
   stroke-linejoin: round;

@@ -13,6 +13,8 @@ export interface Mode {
   name: string;
   /** Whether the Mode scores the Hill, so that it is drawn and counted. */
   hill?: boolean;
+  /** Whether the Mode scores Regions, so that they and their owners are drawn. */
+  regions?: boolean;
   /** Whether the Mode awards no points at all, so that there is no score to show. */
   scoreless?: boolean;
   /** The points a Player scores when their move takes this piece. */
@@ -22,7 +24,7 @@ export interface Mode {
   /** Called as a Player's turn starts. It may score, and may rule the game over. */
   turnStart?(at: { game: Game; board: Board; seat: Seat }): Verdict | null;
   /** What a sole survivor is credited for the Rounds that will not be played. */
-  survivorCredit?(at: { game: Game; seat: Seat; roundsLeft: number }): number;
+  survivorCredit?(at: { game: Game; board: Board; seat: Seat; roundsLeft: number }): number;
   /** A tie for first: a ruling if the Mode settles it itself, or null for Sudden Death. */
   breakTie?(at: { game: Game; board: Board; tied: Seat[] }): Verdict | null;
 }
@@ -87,6 +89,24 @@ export const MODES: Record<ModeId, Mode> = {
             : `Nobody was on the Hill after ${SUDDEN_DEATH_ROUNDS} extra Rounds.`,
       };
     },
+  },
+  territories: {
+    name: 'Territories',
+    regions: true,
+    // A Player takes every Region in which they start their turn as the only Player with a
+    // piece, and then scores a point for each Region they own. Owning them all wins.
+    turnStart({ game, board, seat }) {
+      board.regions.forEach((region, i) => {
+        const inside = new Set(region.cells.flatMap((id) => game.pieces[id]?.owner ?? []));
+        if (inside.size === 1 && inside.has(seat)) game.owners[i] = seat;
+      });
+      const owned = game.owners.filter((owner) => owner === seat).length;
+      game.scores[seat]! += owned;
+      return owned === board.regions.length
+        ? { winners: [seat], why: 'Owned every Region at the start of a turn.' }
+        : null;
+    },
+    survivorCredit: ({ board, roundsLeft }) => board.regions.length * roundsLeft,
   },
   bodyCount: {
     name: 'Body Count',
