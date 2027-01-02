@@ -5,7 +5,15 @@ export { RuleError } from './errors.ts';
 export { createBoard } from './boards.ts';
 export { lanePath, laneOf, movesFrom, PROMOTIONS } from './movement.ts';
 export { legalMoves } from './play.ts';
-export { kingMinimum, kingPromotion, MODES, onHill, type Mode, type Verdict } from './modes.ts';
+export {
+  kingMaximum,
+  kingMinimum,
+  kingPromotion,
+  MODES,
+  onHill,
+  type Mode,
+  type Verdict,
+} from './modes.ts';
 export type { Board, Cell, CellId, Lane, Seat } from './board.ts';
 export type { Move, Piece, PieceType, Position } from './movement.ts';
 export { COSTS, PIECE_TYPES } from './costs.ts';

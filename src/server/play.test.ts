@@ -272,6 +272,20 @@ describe.each([2, 3, 5])('%i devices playing Reverse Capture the Flag', (players
   });
 });
 
+describe.each([2, 4, 6])('%i devices playing Classic Chess', (players) => {
+  it('a game of captures ends for every device alike, with the fallen off the board', async () => {
+    const devices = await table(players, 1, { mode: 'classicChess', roundLimit: 12 });
+    const [first] = await begin(devices);
+    expect(first!.game!.inCheck).toEqual(Array(players).fill(false));
+    const ends = await playOut(devices, true);
+    const { result, scores, eliminated, pieces, ranking } = ends[0]!.game!;
+    expect(scores).toEqual(Array(players).fill(0));
+    expect(result!.winners.length).toBeGreaterThan(0);
+    for (const piece of Object.values(pieces)) expect(eliminated[piece.owner]).toBe(false);
+    for (const v of ends) expect(v.game).toMatchObject({ result, eliminated, ranking });
+  });
+});
+
 describe.each([2, 3, 4, 6])('%i devices capturing whenever they can', (players) => {
   it('the game ends for every device with the same result, and every Target shown', async () => {
     const devices = await table(players);

@@ -3,7 +3,7 @@ import type { Board, Seat } from './board.ts';
 import { createBoard } from './boards.ts';
 import { PIECE_TYPES } from './costs.ts';
 import { RuleError } from './errors.ts';
-import { kingMinimum } from './modes.ts';
+import { kingMaximum, kingMinimum } from './modes.ts';
 import type { Draft, Force, Game, GameState, PlayerId } from './types.ts';
 
 /** The Budget when the table has not set one. */
@@ -64,6 +64,9 @@ export function draft(g: GameState, actor: PlayerId, asked: unknown): void {
     throw new RuleError(`That costs ${cost}, and the Budget is ${game.draft.budget}`);
   const cap = forceCap(board, seat);
   if (forceSize(force) > cap) throw new RuleError(`A Force holds ${cap} pieces at most`);
+  const kings = kingMaximum(g.settings);
+  if (kings !== null && force.king > kings)
+    throw new RuleError(`A Force holds ${kings} ${kings === 1 ? 'king' : 'kings'} at most`);
   game.draft.forces[seat] = force;
 }
 

@@ -4,6 +4,7 @@ import {
   forceCap,
   forceCost,
   forceSize,
+  kingMaximum,
   MODES,
   PIECE_TYPES,
   type Force,
@@ -47,6 +48,7 @@ export function Draft({ view, game }: { view: PlayerView; game: GameView }) {
             colour={players[seat]?.colour ?? 'red'}
             locked={game.draft.ready[seat] === true}
             blocked={view.draftBlocked}
+            kings={kingMaximum(view.settings)}
           />
         ) : (
           <p className={css.note}>The Players are drafting their Forces.</p>
@@ -104,9 +106,11 @@ interface ShopProps {
   locked: boolean;
   /** Why the Force cannot be locked yet, as the server has it. */
   blocked: string | null;
+  /** The most kings the Force may hold, or null for no limit. */
+  kings: number | null;
 }
 
-function Shop({ force: drafted, budget, cap, costs, colour, locked, blocked }: ShopProps) {
+function Shop({ force: drafted, budget, cap, costs, colour, locked, blocked, kings }: ShopProps) {
   // Taps land faster than the server answers, so the Force on its way there is shown meanwhile.
   const [sending, setSending] = useState<Force | null>(null);
   const sends = useRef(0);
@@ -166,7 +170,12 @@ function Shop({ force: drafted, budget, cap, costs, colour, locked, blocked }: S
               <button
                 className={css.step}
                 onClick={() => set(type, count + 1)}
-                disabled={locked || costs[type] > left || size >= cap}
+                disabled={
+                  locked ||
+                  costs[type] > left ||
+                  size >= cap ||
+                  (type === 'king' && kings !== null && count >= kings)
+                }
                 aria-label={`One ${type} more`}
               >
                 +

@@ -1,5 +1,6 @@
 import type { Board, CellId } from './board.ts';
 import { laneOf, type Piece } from './movement.ts';
+import { inCheck } from './check.ts';
 import { draftBlocked } from './draft.ts';
 import { kingRows, MODES, onHill } from './modes.ts';
 import { boardOf, legalMoves, startBlocked } from './play.ts';
@@ -52,6 +53,9 @@ function gameView(state: GameState, viewer: PlayerId): GameView | null {
     onHill: MODES[state.settings.mode].hill ? onHill(game, board) : null,
     owners: MODES[state.settings.mode].regions ? game.owners : null,
     kingRows: MODES[state.settings.mode].flag ? kingRows(game, board) : null,
+    inCheck: MODES[state.settings.mode].check
+      ? game.seats.map((_, s) => !game.eliminated[s] && inCheck(board, game.pieces, s))
+      : null,
   };
 }
 

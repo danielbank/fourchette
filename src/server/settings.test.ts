@@ -13,6 +13,10 @@ describe('Settings from the environment', () => {
     });
   });
 
+  it('takes no Round limit', () => {
+    expect(settingsFromEnv({ ROUNDS: 'none' })).toEqual({ roundLimit: null });
+  });
+
   it('refuses a Mode that does not exist, naming the ones that do', () => {
     expect(() => settingsFromEnv({ MODE: 'toString' })).toThrow(/kingOfTheHill/);
   });

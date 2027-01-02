@@ -21,6 +21,18 @@ export interface Mode {
   kingMinimum?: number;
   /** Whether a pawn may promote to a king, unless the table says otherwise: not if left out. */
   kingPromotion?: boolean;
+  /** The most kings a Force may hold here, unless the table says otherwise: no limit if left out. */
+  kingMaximum?: number;
+  /** Settings that start out different in this Mode. */
+  defaults?: Partial<Settings>;
+  /**
+   * Whether the Mode has check: a Player may not leave their last king attacked, is out when
+   * mated at the start of their turn or when that king is captured, and their pieces then leave
+   * the board.
+   */
+  check?: boolean;
+  /** How Players who did not win are ordered, best first by the larger number: the score if left out. */
+  standing?(at: { game: Game; board: Board; seat: Seat }): number;
   /** Whether the Mode awards no points at all, so that there is no score to show. */
   scoreless?: boolean;
   /** The points a Player scores when their move takes this piece. */
@@ -48,6 +60,10 @@ export function onHill(game: Game, board: Board): number[] {
 export const kingMinimum = (settings: Settings): number =>
   settings.kingMinimum ?? MODES[settings.mode].kingMinimum ?? 0;
 
+/** The most kings a Force may hold at this table, or null for no limit. */
+export const kingMaximum = (settings: Settings): number | null =>
+  settings.kingMaximum ?? MODES[settings.mode].kingMaximum ?? null;
+
 /** Whether a pawn may promote to a king at this table. */
 export const kingPromotion = (settings: Settings): boolean =>
   settings.kingPromotion ?? MODES[settings.mode].kingPromotion ?? false;
@@ -74,6 +90,12 @@ function kingHome(game: Game, board: Board, seat: Seat): boolean {
     return cell.home !== null && cell.home !== seat && !game.eliminated[cell.home];
   });
 }
+
+/** What a seat's pieces on the board cost in the Draft. */
+const material = (game: Game, board: Board, seat: Seat): number =>
+  Object.values(game.pieces)
+    .filter((piece) => piece.owner === seat)
+    .reduce((sum, piece) => sum + board.costs[piece.type], 0);
 
 const alive = (game: Game): Seat[] => game.eliminated.flatMap((out, seat) => (out ? [] : [seat]));
 
@@ -183,6 +205,41 @@ export const MODES: Record<ModeId, Mode> = {
             why: `No king on the board after ${SUDDEN_DEATH_ROUNDS} extra Rounds.`,
           };
     },
+  },
+  classicChess: {
+    name: 'Classic Chess',
+    check: true,
+    scoreless: true,
+    kingMinimum: 1,
+    kingMaximum: 1,
+    defaults: { roundLimit: null },
+    // The last survivor wins. Once nobody has anything but a king, nobody can be mated.
+    winners({ game }) {
+      const left = alive(game);
+      if (left.length === 1) return { winners: left, why: 'The last Player left.' };
+      return Object.values(game.pieces).every((piece) => piece.type === 'king')
+        ? { winners: left, why: 'Only kings were left.' }
+        : null;
+    },
+    // Where the table set a Round limit: the Player whose pieces left cost the most.
+    breakTie({ game, board }) {
+      const left = alive(game);
+      const most = Math.max(...left.map((seat) => material(game, board, seat)));
+      const richest = left.filter((seat) => material(game, board, seat) === most);
+      if (richest.length === 1)
+        return { winners: richest, why: 'Pieces left on the board cost the most.' };
+      return game.suddenDeath < SUDDEN_DEATH_ROUNDS
+        ? null
+        : {
+            winners: richest,
+            why: `Pieces left cost the same after ${SUDDEN_DEATH_ROUNDS} extra Rounds.`,
+          };
+    },
+    // Survivors by what they have left, then the rest in reverse order of elimination.
+    standing: ({ game, board, seat }) =>
+      game.eliminated[seat]
+        ? game.outOrder.indexOf(seat)
+        : game.seats.length + material(game, board, seat),
   },
   bodyCount: {
     name: 'Body Count',

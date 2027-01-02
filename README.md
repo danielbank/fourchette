@@ -18,7 +18,7 @@ cannot choose yet):
 
 ```sh
 MODE=lastManOnTheHill ROUNDS=10 npm start   # MODE: kingOfTheHill, lastManOnTheHill, territories,
-                                            #       reverseCaptureTheFlag, bodyCount
+                                            #       reverseCaptureTheFlag, classicChess, bodyCount
 ```
 
 ## Developing
