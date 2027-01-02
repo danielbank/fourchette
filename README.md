@@ -17,7 +17,7 @@ The game is King of the Hill over 25 rounds unless the host's shell says otherwi
 cannot choose yet):
 
 ```sh
-MODE=lastManOnTheHill ROUNDS=10 npm start   # MODE: kingOfTheHill, lastManOnTheHill, bodyCount
+MODE=lastManOnTheHill ROUNDS=10 npm start   # MODE: kingOfTheHill, lastManOnTheHill, territories, bodyCount
 ```
 
 ## Developing
