@@ -4,6 +4,7 @@ import { send } from '../socket.ts';
 import { Board } from './board/Board.tsx';
 import { clockText } from './clockText.ts';
 import { Countdown } from './Countdown.tsx';
+import { Leaving } from './Leaving.tsx';
 import { modeName, modeNote } from './modeText.ts';
 import { resultText } from './resultText.ts';
 import { seated } from './seated.ts';
@@ -74,6 +75,11 @@ export function Game({ view, game }: { view: PlayerView; game: GameView }) {
               <span className={css.name}>{p.name}</span>
               {seat === game.yourSeat ? <span className={css.tag}>you</span> : null}
               {game.eliminated[seat] ? <span className={css.tag}>out</span> : null}
+              {!over && !game.eliminated[seat] && p.away !== null ? (
+                <span className={css.tag} data-testid="away">
+                  away
+                </span>
+              ) : null}
               {!over && game.inCheck?.[seat] ? (
                 <span className={css.check} data-testid="check">
                   check
@@ -112,6 +118,7 @@ export function Game({ view, game }: { view: PlayerView; game: GameView }) {
         </ol>
         {over ? <Ranking view={view} game={game} players={players} /> : null}
         {over ? null : <p className={css.note}>{modeNote(view.settings, game)}</p>}
+        <Leaving view={view} game={game} />
       </aside>
     </div>
   );

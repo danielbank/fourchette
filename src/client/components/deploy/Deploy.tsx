@@ -19,7 +19,9 @@ import { send } from '../../socket.ts';
 import { BoardSvg, CellView } from '../board/Board.tsx';
 import { Regions } from '../board/Regions.tsx';
 import { PieceShape } from '../board/PieceShapes.tsx';
+import { setupLabel } from '../clockText.ts';
 import { Countdown } from '../Countdown.tsx';
+import { Leaving } from '../Leaving.tsx';
 import { seated } from '../seated.ts';
 import { lift, place, shift } from './arranging.ts';
 import css from './Deploy.module.css';
@@ -63,7 +65,7 @@ export function Deploy({ view, game }: { view: PlayerView; game: GameView }) {
           </div>
         </>
       )}
-      <Seats players={players} game={game} />
+      <Seats view={view} players={players} game={game} />
     </div>
   );
 }
@@ -76,7 +78,7 @@ function Heading({ view, players, mode }: { view: PlayerView; players: number; m
         {mode} · {players} players
       </div>
       <div className={css.meta}>
-        <Countdown view={view} label="Setup Timer" />
+        <Countdown view={view} label={view.game ? setupLabel(view.game) : undefined} />
       </div>
     </div>
   );
@@ -343,7 +345,7 @@ function Cells({
   );
 }
 
-function Seats({ players, game }: { players: Player[]; game: GameView }) {
+function Seats({ view, players, game }: { view: PlayerView; players: Player[]; game: GameView }) {
   const waitingOn = game.deploy.ready.filter((r) => !r).length;
   return (
     <section className={css.seats} aria-labelledby="deploy-seats">
@@ -357,6 +359,7 @@ function Seats({ players, game }: { players: Player[]; game: GameView }) {
               <span className={css.swatch} />
               <span className={css.name}>{p.name}</span>
               {s === game.yourSeat ? <span className={css.tag}>you</span> : null}
+              {p.away === null ? null : <span className={css.tag}>away</span>}
               {s === game.first ? <span className={css.tag}>moves first</span> : null}
               <span className={game.deploy.ready[s] ? css.ready : css.busy}>
                 {game.deploy.ready[s] ? 'Ready' : 'Deploying'}
@@ -370,6 +373,7 @@ function Seats({ players, game }: { players: Player[]; game: GameView }) {
         {waitingOn === 1 ? 'Waiting on one Player.' : `Waiting on ${waitingOn} Players.`}{' '}
         Deployments are revealed together when everyone is Ready.
       </p>
+      <Leaving view={view} game={game} />
     </section>
   );
 }

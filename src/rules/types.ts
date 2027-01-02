@@ -14,7 +14,15 @@ export interface Player {
   id: PlayerId;
   name: string;
   colour: Colour;
+  /** When their device went away, by the server's time; null while it is here. */
+  away: number | null;
 }
+
+/** How long a Player whose device is away is waited for, in milliseconds. */
+export const AWAY_GRACE = 60_000;
+
+/** A Player this many of whose turns in a row were played for them is removed. */
+export const AUTO_PLAY_LIMIT = 3;
 
 export type Phase = 'lobby' | 'draft' | 'deploy' | 'play' | 'ended';
 
@@ -153,6 +161,13 @@ export interface Game {
    * onto the Hill from outside it, or null if it never has.
    */
   lastTouch: (number | null)[];
+  /** How many turns in a row have been played for each seat, by a Clock or while away. */
+  autoPlayed: number[];
+  /**
+   * In the Draft and the Deployment: since when everyone not yet Ready has been away, or null
+   * while somebody who is here is still to ready.
+   */
+  setupGrace: number | null;
   /** When the turn being played started, by the server's time; null before play. */
   turnStarted: number | null;
   /** With a banked Clock: the time each seat has left, in milliseconds. */
@@ -196,6 +211,12 @@ export type Action =
   | { type: 'ready'; ready: boolean }
   /** A pawn's first move names its Target; a move onto the Target's Back Row names the promotion. */
   | { type: 'move'; from: CellId; to: CellId; target?: Seat; zig?: 0 | 1; promote?: PieceType }
+  /** A Player gives up: Eliminated, their pieces removed, their score kept. */
+  | { type: 'resign' }
+  /** The host removes a Player, as if that Player had resigned. */
+  | { type: 'remove'; player: PlayerId }
+  /** A device that is not playing takes the place of a Player who is away, by their name. */
+  | { type: 'rejoin'; name: string }
   /** The host takes the table back to the lobby after a game. */
   | { type: 'toLobby' };
 

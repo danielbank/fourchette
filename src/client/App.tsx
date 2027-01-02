@@ -3,6 +3,7 @@ import { Deploy } from './components/deploy/Deploy.tsx';
 import { Game } from './components/Game.tsx';
 import { Lobby } from './components/Lobby.tsx';
 import { PieceShapes } from './components/board/PieceShapes.tsx';
+import { Rejoin } from './components/Rejoin.tsx';
 import { useConnection } from './useConnection.ts';
 
 export function App() {
@@ -11,6 +12,7 @@ export function App() {
   return (
     <>
       <PieceShapes />
+      <Rejoin view={view} />
       {!view.game ? (
         <Lobby view={view} server={server} />
       ) : view.phase === 'draft' ? (

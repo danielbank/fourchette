@@ -2,7 +2,8 @@ import { charge, mark, runDown, settle } from './clock.ts';
 import { deploy, deployReady } from './deploy.ts';
 import { draft, ready } from './draft.ts';
 import { RuleError } from './errors.ts';
-import { move, start, startTurn, toLobby } from './play.ts';
+import { rejoin, remove, resign } from './leaving.ts';
+import { beginPlay, move, start, toLobby } from './play.ts';
 import { COLOURS, MAX_NAME_LENGTH, MAX_PLAYERS } from './types.ts';
 import type { Action, ActionResult, GameState, PlayerId } from './types.ts';
 
@@ -33,11 +34,20 @@ export function applyAction(
     case 'ready':
       if (g.phase !== 'deploy') ready(g, actor, action.ready);
       // The last Ready of the Deployment begins play, and with it the first Player's turn.
-      else if (deployReady(g, actor, action.ready)) startTurn(g);
+      else if (deployReady(g, actor, action.ready)) beginPlay(g);
       break;
     case 'move':
       charge(g, now);
       move(g, actor, action);
+      break;
+    case 'resign':
+      resign(g, actor);
+      break;
+    case 'remove':
+      remove(g, actor, action.player);
+      break;
+    case 'rejoin':
+      rejoin(g, actor, action.name);
       break;
     case 'toLobby':
       toLobby(g, actor);
@@ -69,6 +79,6 @@ function join(g: GameState, actor: PlayerId, action: Extract<Action, { type: 'jo
   if (!COLOURS.includes(action.colour)) throw new RuleError('Pick one of the six colours');
   if (g.players.some((p) => p.colour === action.colour))
     throw new RuleError('That colour is taken');
-  g.players.push({ id: actor, name, colour: action.colour });
+  g.players.push({ id: actor, name, colour: action.colour, away: null });
   g.hostId ??= actor;
 }

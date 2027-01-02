@@ -15,6 +15,8 @@ export interface ServerOptions {
   settings?: Partial<Settings>;
   /** Seeds the draws of seats and first Player; the time, unless a test fixes it. */
   seed?: number;
+  /** How many times faster than real time the Clocks run; tests use it to wait less. */
+  speed?: number;
 }
 
 export interface RunningServer {
@@ -50,7 +52,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
   if (options.clientDir) app.use(express.static(options.clientDir));
   const http = createServer(app);
   const io = new Server(http);
-  const table = new Table(options.settings, options.seed);
+  const table = new Table(options.settings, options.seed, options.speed);
 
   table.onChange(() => {
     for (const socket of io.sockets.sockets.values()) {
@@ -65,6 +67,8 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
     const info: ServerInfo = { lanHosts: lanHosts(), port: (http.address() as AddressInfo).port };
     socket.emit('server', info);
     socket.emit('view', table.view(id));
+    table.connected(id, true);
+    socket.on('disconnect', () => table.connected(id, false));
 
     socket.on('action', (action: Action, ack: (res: { ok: boolean; error?: string }) => void) => {
       const reply = typeof ack === 'function' ? ack : () => {};
