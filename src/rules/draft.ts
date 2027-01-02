@@ -26,6 +26,7 @@ export function openDraft(g: GameState, seats: PlayerId[]): Draft {
     budget: g.settings.budget ?? defaultBudget(seats.length),
     forces: seats.map(emptyForce),
     ready: seats.map(() => false),
+    deadline: null,
   };
 }
 
@@ -78,6 +79,28 @@ export function draftBlocked(g: GameState, seat: Seat): string | null {
   if (force.king < kings)
     return `Draft at least ${kings} ${kings === 1 ? 'king' : 'kings'} before you are Ready`;
   return null;
+}
+
+/**
+ * The Setup Timer has run out. A Force that could be locked is locked as it stands; any other
+ * becomes the required pieces plus pawns, up to the Budget and the Force Cap. The Deployment opens.
+ */
+export function draftTimeUp(g: GameState): void {
+  const { game } = g;
+  if (g.phase !== 'draft' || !game) return;
+  const board = createBoard(game.seats.length);
+  game.seats.forEach((_, seat) => {
+    if (!game.draft.ready[seat] && draftBlocked(g, seat) !== null) {
+      const force = emptyForce();
+      force.king = kingMinimum(g.settings);
+      const spare = game.draft.budget - forceCost(board, force);
+      const room = forceCap(board, seat) - forceSize(force);
+      force.pawn = Math.max(0, Math.min(Math.floor(spare / board.costs.pawn), room));
+      game.draft.forces[seat] = force;
+    }
+    game.draft.ready[seat] = true;
+  });
+  g.phase = 'deploy';
 }
 
 /** Ready locks a Force; un-Ready opens it again, until the last Player readies. */

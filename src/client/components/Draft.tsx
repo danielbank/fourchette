@@ -14,6 +14,7 @@ import {
 } from '../../rules/index.ts';
 import { send } from '../socket.ts';
 import { Board } from './board/Board.tsx';
+import { Countdown } from './Countdown.tsx';
 import { PieceShape } from './board/PieceShapes.tsx';
 import { modeName } from './modeText.ts';
 import { seated } from './seated.ts';
@@ -37,6 +38,9 @@ export function Draft({ view, game }: { view: PlayerView; game: GameView }) {
           <h1>Draft</h1>
           <div className={css.meta}>
             {modeName(view.settings)} · {players.length} players
+          </div>
+          <div className={css.meta}>
+            <Countdown view={view} label="Setup Timer" />
           </div>
         </div>
         {seat !== null && force ? (

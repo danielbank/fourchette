@@ -19,6 +19,7 @@ import { send } from '../../socket.ts';
 import { BoardSvg, CellView } from '../board/Board.tsx';
 import { Regions } from '../board/Regions.tsx';
 import { PieceShape } from '../board/PieceShapes.tsx';
+import { Countdown } from '../Countdown.tsx';
 import { seated } from '../seated.ts';
 import { lift, place, shift } from './arranging.ts';
 import css from './Deploy.module.css';
@@ -37,6 +38,7 @@ export function Deploy({ view, game }: { view: PlayerView; game: GameView }) {
     <div className={css.deploy}>
       {seat !== null && force ? (
         <Table
+          view={view}
           board={board}
           players={players}
           mode={mode}
@@ -49,7 +51,7 @@ export function Deploy({ view, game }: { view: PlayerView; game: GameView }) {
       ) : (
         <>
           <aside className={css.rail}>
-            <Heading players={players.length} mode={mode.name} />
+            <Heading view={view} players={players.length} mode={mode.name} />
             <p className={css.note}>The Players are deploying their Forces.</p>
           </aside>
           <div className={css.play}>
@@ -66,12 +68,15 @@ export function Deploy({ view, game }: { view: PlayerView; game: GameView }) {
   );
 }
 
-function Heading({ players, mode }: { players: number; mode: string }) {
+function Heading({ view, players, mode }: { view: PlayerView; players: number; mode: string }) {
   return (
     <div>
       <h1>Deployment</h1>
       <div className={css.meta}>
         {mode} · {players} players
+      </div>
+      <div className={css.meta}>
+        <Countdown view={view} label="Setup Timer" />
       </div>
     </div>
   );
@@ -90,6 +95,7 @@ interface TableProps {
   /** Ready: nothing can be rearranged until the Player un-Readies. */
   locked: boolean;
   mode: Mode;
+  view: PlayerView;
   /** Who owns each Region as the game starts, in a Mode that scores them. */
   owners: (Seat | null)[] | null;
 }
@@ -102,7 +108,7 @@ interface Drag {
   moved: boolean;
 }
 
-function Table({ board, players, mode, seat, force, placed, locked, owners }: TableProps) {
+function Table({ view, board, players, mode, seat, force, placed, locked, owners }: TableProps) {
   // Taps land faster than the server answers, so the arrangement on its way there is shown meanwhile.
   const [sending, setSending] = useState<Arrangement | null>(null);
   const sends = useRef(0);
@@ -186,7 +192,7 @@ function Table({ board, players, mode, seat, force, placed, locked, owners }: Ta
       }}
     >
       <aside className={css.rail} data-tray style={colour}>
-        <Heading players={players.length} mode={mode.name} />
+        <Heading view={view} players={players.length} mode={mode.name} />
         <section className={css.tray} aria-labelledby="deploy-tray">
           <h2 id="deploy-tray" className={css.sub}>
             Your tray

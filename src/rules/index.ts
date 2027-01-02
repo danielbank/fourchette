@@ -1,10 +1,11 @@
-export { applyAction } from './apply.ts';
+export { applyAction, expire } from './apply.ts';
 export { viewFor } from './view.ts';
 export { newGame } from './setup.ts';
 export { RuleError } from './errors.ts';
 export { createBoard } from './boards.ts';
 export { lanePath, laneOf, movesFrom, PROMOTIONS } from './movement.ts';
 export { legalMoves } from './play.ts';
+export { nextDeadline } from './clock.ts';
 export {
   kingMaximum,
   kingMinimum,

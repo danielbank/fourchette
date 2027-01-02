@@ -83,6 +83,9 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
     url: `http://localhost:${port}`,
     port,
     table,
-    close: () => new Promise((resolve) => io.close(() => resolve())),
+    close: () => {
+      table.close();
+      return new Promise((resolve) => io.close(() => resolve()));
+    },
   };
 }

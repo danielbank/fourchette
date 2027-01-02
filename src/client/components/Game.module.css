@@ -38,6 +38,21 @@
   font-family: var(--serif);
   font-size: 1.15rem;
   font-weight: 600;
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+}
+.bank {
+  margin-left: auto;
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-dim);
+}
+.onHill + .bank,
+.holds + .bank,
+.bank + .pts {
+  margin-left: 0;
 }
 .scores,
 .ranking ol {

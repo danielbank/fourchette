@@ -1,13 +1,14 @@
 import type { Board, CellId } from './board.ts';
 import { laneOf, type Piece } from './movement.ts';
 import { inCheck } from './check.ts';
+import { nextDeadline } from './clock.ts';
 import { draftBlocked } from './draft.ts';
 import { kingRows, MODES, onHill } from './modes.ts';
 import { boardOf, legalMoves, startBlocked } from './play.ts';
 import type { GameState, GameView, PieceView, PlayerId, PlayerView } from './types.ts';
 
 /** The state as one device may see it. */
-export function viewFor(state: GameState, viewer: PlayerId): PlayerView {
+export function viewFor(state: GameState, viewer: PlayerId, now = 0): PlayerView {
   return {
     phase: state.phase,
     players: state.players,
@@ -16,6 +17,8 @@ export function viewFor(state: GameState, viewer: PlayerId): PlayerView {
     settings: state.settings,
     startBlocked: state.phase === 'lobby' ? startBlocked(state) : null,
     draftBlocked: draftBlockedFor(state, viewer),
+    now,
+    deadline: nextDeadline(state),
     game: gameView(state, viewer),
   };
 }
