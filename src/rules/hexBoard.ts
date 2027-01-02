@@ -256,6 +256,12 @@ function hexBoard(sides: number[], corners: boolean): Board {
       const p = pawn(from, lane);
       return p ? p.captures.map(p.cellAt).filter((id) => id !== null) : [];
     },
+    rowsFrom: (cell, seat) => {
+      const here = at.get(cell);
+      if (!here) return Infinity;
+      // In the seat's own frame its Back Row is the row r = RADIUS.
+      return RADIUS - turned([here.q, here.r], (6 - (sides[seat] ?? 0)) % 6)[1];
+    },
     pawnFacing: (cell, lane) =>
       ((pawn(cell, lane)?.facing ?? 0) + (sides[lane.owner] ?? 0) * 60) % 360,
   };

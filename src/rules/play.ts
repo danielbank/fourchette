@@ -2,17 +2,24 @@
 import type { Board, Seat } from './board.ts';
 import { createBoard } from './boards.ts';
 import { openDeployment } from './deploy.ts';
-import { openDraft } from './draft.ts';
+import { defaultBudget, forceCap, openDraft } from './draft.ts';
 import { RuleError } from './errors.ts';
-import { laneOf, movesFrom, pawnOn, type Move, type Piece } from './movement.ts';
+import { laneOf, movesFrom, pawnOn, PROMOTIONS, type Move, type Piece } from './movement.ts';
 import { pick, shuffle } from './rng.ts';
-import { MODES, type Mode } from './modes.ts';
+import { kingMinimum, kingPromotion, MODES, type Mode } from './modes.ts';
 import { SUDDEN_DEATH_ROUNDS } from './types.ts';
 import type { Game, GameState, PlayerId, Result, Standing } from './types.ts';
 
 /** Why the host cannot start yet, or null if they can. */
 export function startBlocked(g: GameState): string | null {
   if (g.players.length < 2) return 'Two Players are needed to start';
+  // The pieces every Force must hold have to fit the Budget and the home.
+  const board = createBoard(g.players.length);
+  const kings = kingMinimum(g.settings);
+  if (kings * board.costs.king > (g.settings.budget ?? defaultBudget(g.players.length)))
+    return 'The piece minimums cost more than the Budget';
+  if (kings > Math.min(...g.players.map((_, seat) => forceCap(board, seat))))
+    return 'The piece minimums do not fit the home';
   return null;
 }
 
@@ -58,10 +65,11 @@ export function legalMoves(g: GameState): Move[] {
   const { game } = g;
   if (g.phase !== 'play' || !game) return [];
   const board = boardOf(g);
+  const promotions = kingPromotion(g.settings) ? [...PROMOTIONS, 'king' as const] : PROMOTIONS;
   const moves: Move[] = [];
   for (const [cell, piece] of Object.entries(game.pieces)) {
     if (piece.owner !== game.turn) continue;
-    for (const move of movesFrom(board, game, cell)) {
+    for (const move of movesFrom(board, game, cell, promotions)) {
       // No piece may be captured in the first Round.
       if (move.capture && game.round === 1) continue;
       moves.push(move);

@@ -3,6 +3,7 @@ import type { Board, Seat } from './board.ts';
 import { createBoard } from './boards.ts';
 import { PIECE_TYPES } from './costs.ts';
 import { RuleError } from './errors.ts';
+import { kingMinimum } from './modes.ts';
 import type { Draft, Force, Game, GameState, PlayerId } from './types.ts';
 
 /** The Budget when the table has not set one. */
@@ -66,11 +67,21 @@ export function draft(g: GameState, actor: PlayerId, asked: unknown): void {
   game.draft.forces[seat] = force;
 }
 
+/** Why a seat's Force cannot be locked yet, or null if it can. */
+export function draftBlocked(g: GameState, seat: Seat): string | null {
+  const force = g.game?.draft.forces[seat];
+  if (!force || forceSize(force) === 0) return 'Draft at least one piece before you are Ready';
+  const kings = kingMinimum(g.settings);
+  if (force.king < kings)
+    return `Draft at least ${kings} ${kings === 1 ? 'king' : 'kings'} before you are Ready`;
+  return null;
+}
+
 /** Ready locks a Force; un-Ready opens it again, until the last Player readies. */
 export function ready(g: GameState, actor: PlayerId, on: boolean): void {
   const { game, seat } = drafting(g, actor);
-  if (on && forceSize(game.draft.forces[seat]!) === 0)
-    throw new RuleError('Draft at least one piece before you are Ready');
+  const blocked = on ? draftBlocked(g, seat) : null;
+  if (blocked) throw new RuleError(blocked);
   game.draft.ready[seat] = on === true;
   if (!game.draft.ready.every(Boolean)) return;
 

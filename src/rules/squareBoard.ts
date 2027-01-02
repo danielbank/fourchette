@@ -198,6 +198,10 @@ function squareBoard(players: number, width: number, corner: number, sides: 2 | 
       const p = pawn(from, lane);
       return p ? CAPTURES[p.facing].map(p.cellAt).filter((id) => id !== null) : [];
     },
+    rowsFrom: (cell, seat) => {
+      const here = at.get(cell);
+      return here ? local(here.col, here.row, seat)[1] : Infinity;
+    },
     pawnFacing: (cell, lane) =>
       (ANGLE[pawn(cell, lane)?.facing ?? 'up'] + quarters(lane.owner) * 90) % 360,
   };

@@ -91,4 +91,6 @@ export interface Board {
    * A pawn that has not turned faces `seatAngle(owner)`.
    */
   pawnFacing(at: CellId, lane: Lane): number;
+  /** How many rows a cell is from a seat's Back Row, counted across the board: none on the row itself. */
+  rowsFrom(at: CellId, seat: Seat): number;
 }
