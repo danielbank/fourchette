@@ -16,7 +16,9 @@ export function Game({ view, game }: { view: PlayerView; game: GameView }) {
   const yours = game.yourSeat === game.turn;
   const out = game.yourSeat !== null && game.eliminated[game.yourSeat];
   const waiting = out ? `You are out. ${mover?.name} to move` : `${mover?.name} to move`;
-  const status = over ? 'Game over' : yours ? 'Your move' : waiting;
+  const checked = game.yourSeat !== null && game.inCheck?.[game.yourSeat] === true;
+  const yourMove = checked ? 'Your move: you are in check' : 'Your move';
+  const status = over ? 'Game over' : yours ? yourMove : waiting;
 
   return (
     <div className={css.game}>
@@ -44,7 +46,9 @@ export function Game({ view, game }: { view: PlayerView; game: GameView }) {
           <div className={css.meta}>
             {game.suddenDeath > 0
               ? `Sudden Death: extra Round ${game.suddenDeath} of ${SUDDEN_DEATH_ROUNDS}`
-              : `Round ${game.round} of ${view.settings.roundLimit}`}{' '}
+              : view.settings.roundLimit === null
+                ? `Round ${game.round}`
+                : `Round ${game.round} of ${view.settings.roundLimit}`}{' '}
             · {players.length} players
           </div>
         </div>
@@ -65,6 +69,11 @@ export function Game({ view, game }: { view: PlayerView; game: GameView }) {
               <span className={css.name}>{p.name}</span>
               {seat === game.yourSeat ? <span className={css.tag}>you</span> : null}
               {game.eliminated[seat] ? <span className={css.tag}>out</span> : null}
+              {!over && game.inCheck?.[seat] ? (
+                <span className={css.check} data-testid="check">
+                  check
+                </span>
+              ) : null}
               {game.onHill?.[seat] ? (
                 <span className={css.onHill} data-testid="on-hill">
                   {game.onHill[seat]} on the Hill

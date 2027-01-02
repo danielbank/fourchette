@@ -20,16 +20,23 @@ export type Phase = 'lobby' | 'draft' | 'deploy' | 'play' | 'ended';
 
 /** The Modes that can be played. */
 export type ModeId =
-  'kingOfTheHill' | 'lastManOnTheHill' | 'territories' | 'reverseCaptureTheFlag' | 'bodyCount';
+  | 'kingOfTheHill'
+  | 'lastManOnTheHill'
+  | 'territories'
+  | 'reverseCaptureTheFlag'
+  | 'classicChess'
+  | 'bodyCount';
 
 export interface Settings {
   mode: ModeId;
-  /** The game ends after the last Player's turn of this Round. */
-  roundLimit: number;
+  /** The game ends after the last Player's turn of this Round; null for no limit. */
+  roundLimit: number | null;
   /** What each Player may spend in the Draft; null for the default at that number of Players. */
   budget: number | null;
   /** The fewest kings a Force may hold; null for the Mode's own default. */
   kingMinimum: number | null;
+  /** The most kings a Force may hold; null for the Mode's own default, which may be no limit. */
+  kingMaximum: number | null;
   /** Whether a pawn may promote to a king; null for the Mode's own default. */
   kingPromotion: boolean | null;
 }
@@ -39,6 +46,7 @@ export const DEFAULT_SETTINGS: Settings = {
   roundLimit: 25,
   budget: null,
   kingMinimum: null,
+  kingMaximum: null,
   kingPromotion: null,
 };
 
@@ -116,6 +124,8 @@ export interface Game {
    * onto the Hill from outside it, or null if it never has.
    */
   lastTouch: (number | null)[];
+  /** The Eliminated seats, in the order they went out. */
+  outOrder: Seat[];
   /** Who owns each of the board's Regions: a seat, or null for nobody. */
   owners: (Seat | null)[];
   /** The extra Round being played after a tie for first, from 1; 0 before any. */
@@ -209,4 +219,6 @@ export interface GameView extends Omit<Game, 'pieces' | 'draft' | 'deploy' | 'ow
    * enemy's Back Row, or null for a seat with no king.
    */
   kingRows: (number | null)[] | null;
+  /** In a Mode with check: whether each seat's last king is attacked. */
+  inCheck: boolean[] | null;
 }

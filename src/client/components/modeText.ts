@@ -5,7 +5,8 @@ export const modeName = (settings: Settings): string => MODES[settings.mode].nam
 
 /** The Mode in a sentence or two, for the lobby: how it is scored and how it is won. */
 export function modeBlurb(settings: Settings): string {
-  const rounds = `${settings.roundLimit} rounds.`;
+  const rounds =
+    settings.roundLimit === null ? 'No Round limit.' : `${settings.roundLimit} rounds.`;
   switch (settings.mode) {
     case 'kingOfTheHill':
       return `${rounds} Start your turn with the most on the Hill to score a point. A king counts two.`;
@@ -15,6 +16,8 @@ export function modeBlurb(settings: Settings): string {
       return `${rounds} Start your turn as the only Player in a Region to own it. Every Region you own scores a point each turn.`;
     case 'reverseCaptureTheFlag':
       return `${rounds} Start your turn with a king on another Player's Back Row to win. Pawns may promote to kings.`;
+    case 'classicChess':
+      return `${rounds} Never leave your last king attacked. A Player mated at the start of their turn is out, and the last one left wins.`;
     case 'bodyCount':
       return `${rounds} A capture scores the price of the piece taken.`;
   }
@@ -36,6 +39,8 @@ export function modeNote(settings: Settings, at: { round: number; suddenDeath: n
       return at.suddenDeath > 0
         ? "Start your turn with a king on another Player's Back Row to win. Otherwise the nearest king wins when a Round ends."
         : `Start your turn with a king on another Player's Back Row to win. After Round ${settings.roundLimit}, the nearest king wins.`;
+    case 'classicChess':
+      return 'Never leave your last king attacked. A Player mated at the start of their turn is out, and the last one left wins.';
     case 'bodyCount':
       return 'A capture scores the price of the piece taken.';
   }

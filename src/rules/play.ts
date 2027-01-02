@@ -6,7 +6,8 @@ import { defaultBudget, forceCap, openDraft } from './draft.ts';
 import { RuleError } from './errors.ts';
 import { laneOf, movesFrom, pawnOn, PROMOTIONS, type Move, type Piece } from './movement.ts';
 import { pick, shuffle } from './rng.ts';
-import { kingMinimum, kingPromotion, MODES, type Mode } from './modes.ts';
+import { attacked, lastKing } from './check.ts';
+import { kingMaximum, kingMinimum, kingPromotion, MODES, type Mode } from './modes.ts';
 import { SUDDEN_DEATH_ROUNDS } from './types.ts';
 import type { Game, GameState, PlayerId, Result, Standing } from './types.ts';
 
@@ -20,6 +21,9 @@ export function startBlocked(g: GameState): string | null {
     return 'The piece minimums cost more than the Budget';
   if (kings > Math.min(...g.players.map((_, seat) => forceCap(board, seat))))
     return 'The piece minimums do not fit the home';
+  if (kings > (kingMaximum(g.settings) ?? Infinity))
+    return 'The king minimum is more than the maximum';
+  if (modeOf(g).check && kings < 1) return `${modeOf(g).name} needs a king in every Force`;
   return null;
 }
 
@@ -52,6 +56,7 @@ export function start(g: GameState, actor: PlayerId): void {
     lastMove: null,
     plies: 0,
     lastTouch: seats.map(() => null),
+    outOrder: [],
     owners: createBoard(seats.length).regions.map((region) => region.home),
     suddenDeath: 0,
     result: null,
@@ -66,12 +71,15 @@ export function legalMoves(g: GameState): Move[] {
   if (g.phase !== 'play' || !game) return [];
   const board = boardOf(g);
   const promotions = kingPromotion(g.settings) ? [...PROMOTIONS, 'king' as const] : PROMOTIONS;
+  const check = modeOf(g).check === true;
   const moves: Move[] = [];
   for (const [cell, piece] of Object.entries(game.pieces)) {
     if (piece.owner !== game.turn) continue;
     for (const move of movesFrom(board, game, cell, promotions)) {
       // No piece may be captured in the first Round.
       if (move.capture && game.round === 1) continue;
+      // Where there is check, a Player may never leave their last king attacked.
+      if (check && !safe(board, game.pieces, move)) continue;
       moves.push(move);
     }
   }
@@ -113,11 +121,10 @@ export function move(g: GameState, actor: PlayerId, choice: MoveChoice): void {
   const mode = modeOf(g);
 
   const board = boardOf(g);
-  const piece = game.pieces[from]!;
   const taken = game.pieces[to];
   if (taken) game.scores[game.turn]! += mode.capture?.({ board, taken }) ?? 0;
-  delete game.pieces[from];
-  game.pieces[to] = moved(board, piece, chosen);
+  const kingless = carryOut(board, game.pieces, chosen, mode.check === true);
+  if (kingless !== null) eliminate(game, kingless);
   game.lastMove = { from, to };
   game.plies += 1;
   // A Touch: a move onto a Hill cell from outside the Hill.
@@ -126,11 +133,44 @@ export function move(g: GameState, actor: PlayerId, choice: MoveChoice): void {
 
   // The game ends on the first of: the Mode's own rule, one Player left, the Round limit
   // (or a Sudden Death Round), and a Stalemate.
-  const declared = mode.winners?.({ game, board });
-  if (declared) return end(g, game, { reason: 'mode', ...declared });
-  if (onePlayerLeft(g, game)) return;
+  if (decided(g, game)) return;
   if (roundOver(game) && lastRoundDecides(g, game)) return;
   startTurn(g);
+}
+
+/** Whether the game is over on the Mode's own rule, or with one Player left. */
+function decided(g: GameState, game: Game): boolean {
+  const declared = modeOf(g).winners?.({ game, board: boardOf(g) });
+  if (declared) end(g, game, { reason: 'mode', ...declared });
+  return declared != null || onePlayerLeft(g, game);
+}
+
+/**
+ * Makes a move on the pieces given. Where there is check, a Player whose last king is taken is
+ * out, and their other pieces leave the board with it: the seat is returned.
+ */
+function carryOut(board: Board, pieces: Game['pieces'], move: Move, check: boolean): Seat | null {
+  const piece = pieces[move.from]!;
+  const taken = pieces[move.to];
+  delete pieces[move.from];
+  pieces[move.to] = moved(board, piece, move);
+  if (!check || taken?.type !== 'king') return null;
+  if (Object.values(pieces).some((p) => p.owner === taken.owner && p.type === 'king')) return null;
+  clear(pieces, taken.owner);
+  return taken.owner;
+}
+
+function clear(pieces: Game['pieces'], seat: Seat): void {
+  for (const [cell, piece] of Object.entries(pieces)) if (piece.owner === seat) delete pieces[cell];
+}
+
+/** Whether a move leaves its Player's last king unattacked. */
+function safe(board: Board, pieces: Game['pieces'], move: Move): boolean {
+  const mover = pieces[move.from]!.owner;
+  const next = { ...pieces };
+  carryOut(board, next, move, true);
+  const king = lastKing(next, mover);
+  return king === null || !attacked(board, next, king);
 }
 
 /**
@@ -140,10 +180,24 @@ export function move(g: GameState, actor: PlayerId, choice: MoveChoice): void {
 export function startTurn(g: GameState): void {
   const { game } = g;
   if (g.phase !== 'play' || !game) return;
-  const ruled = modeOf(g).turnStart?.({ game, board: boardOf(g), seat: game.turn });
+  const board = boardOf(g);
+  // Mate is judged only now: the last king attacked, and no legal move. A mated Player's
+  // pieces leave the board and play passes straight on, with whatever that uncovers.
+  while (modeOf(g).check && mated(g, board, game)) {
+    clear(game.pieces, game.turn);
+    eliminate(game, game.turn);
+    if (decided(g, game)) return;
+    if (roundOver(game) && lastRoundDecides(g, game)) return;
+  }
+  const ruled = modeOf(g).turnStart?.({ game, board, seat: game.turn });
   if (ruled) return end(g, game, { reason: 'mode', ...ruled });
   if (legalMoves(g).length === 0)
     end(g, game, { reason: 'stalemate', winners: [], stuck: game.turn });
+}
+
+function mated(g: GameState, board: Board, game: Game): boolean {
+  const king = lastKing(game.pieces, game.turn);
+  return king !== null && attacked(board, game.pieces, king) && legalMoves(g).length === 0;
 }
 
 const modeOf = (g: GameState): Mode => MODES[g.settings.mode];
@@ -160,15 +214,20 @@ function moved(board: Board, piece: Piece, chosen: Move): Piece {
   return pawnOn(board.advance(chosen.from, chosen.to, lane));
 }
 
-/** Outside Classic Chess, a Player with no pieces left is Eliminated: their Regions become unowned. */
+/** A Player with no pieces left is Eliminated. */
 function eliminateEmptyHanded(game: Game): void {
   const holding = new Set(Object.values(game.pieces).map((p) => p.owner));
   game.seats.forEach((_, seat) => {
-    if (!holding.has(seat)) game.eliminated[seat] = true;
+    if (!holding.has(seat)) eliminate(game, seat);
   });
-  game.owners = game.owners.map((owner) =>
-    owner !== null && game.eliminated[owner] ? null : owner,
-  );
+}
+
+/** A Player goes out, once: they keep their score, and their Regions become unowned. */
+function eliminate(game: Game, seat: Seat): void {
+  if (game.eliminated[seat]) return;
+  game.eliminated[seat] = true;
+  game.outOrder.push(seat);
+  game.owners = game.owners.map((owner) => (owner === seat ? null : owner));
 }
 
 /** The seats with the best score. */
@@ -186,7 +245,7 @@ function onePlayerLeft(g: GameState, game: Game): boolean {
   if (alive.length > 1) return false;
   const [seat] = alive;
   if (seat !== undefined) {
-    const roundsLeft = Math.max(0, g.settings.roundLimit - game.round);
+    const roundsLeft = Math.max(0, (g.settings.roundLimit ?? game.round) - game.round);
     game.scores[seat]! +=
       modeOf(g).survivorCredit?.({ game, board: boardOf(g), seat, roundsLeft }) ?? 0;
   }
@@ -220,7 +279,7 @@ function roundOver(game: Game): boolean {
  */
 function lastRoundDecides(g: GameState, game: Game): boolean {
   const extra = game.suddenDeath > 0;
-  if (!extra && game.round < g.settings.roundLimit) {
+  if (!extra && game.round < (g.settings.roundLimit ?? Infinity)) {
     game.round += 1;
     return false;
   }
@@ -238,23 +297,28 @@ function lastRoundDecides(g: GameState, game: Game): boolean {
 
 function end(g: GameState, game: Game, result: Result): void {
   game.result = result;
-  game.ranking = rank(game.scores, result);
+  const standing = modeOf(g).standing;
+  const board = boardOf(g);
+  const keys = game.scores.map((score, seat) => standing?.({ game, board, seat }) ?? score);
+  game.ranking = rank(game.scores, keys, result);
   g.phase = 'ended';
 }
 
 /**
- * The winners first, then the rest by score; Players level on score share a rank. A
- * Stalemate is a draw for the whole table: nobody is ranked above anybody.
+ * The winners first, then the rest by score, or by the Mode's own standing where it has one;
+ * Players level on it share a rank. A Stalemate is a draw for the whole table: nobody is
+ * ranked above anybody.
  */
-function rank(scores: number[], result: Result): Standing[] {
+function rank(scores: number[], keys: number[], result: Result): Standing[] {
   const won = (seat: Seat) => result.winners.includes(seat);
+  const key = (seat: Seat) => keys[seat] ?? 0;
   const order = scores
     .map((score, seat): { seat: Seat; score: number } => ({ seat, score }))
-    .sort((a, b) => +won(b.seat) - +won(a.seat) || b.score - a.score || a.seat - b.seat);
+    .sort((a, b) => +won(b.seat) - +won(a.seat) || key(b.seat) - key(a.seat) || a.seat - b.seat);
   return order.map((s) => {
     const level = (o: { seat: Seat; score: number }) =>
       result.reason === 'stalemate' ||
-      (won(o.seat) === won(s.seat) && (won(s.seat) || o.score === s.score));
+      (won(o.seat) === won(s.seat) && (won(s.seat) || key(o.seat) === key(s.seat)));
     return { ...s, rank: 1 + order.findIndex(level) };
   });
 }
