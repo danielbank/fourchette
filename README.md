@@ -30,6 +30,7 @@ npm run dev        # server on :3000 plus Vite on :5173 with hot reload; open :5
 npm test           # vitest
 npm run typecheck
 npm run lint       # prettier and react-doctor
+npm run simulate   # random bots play every Mode at every player count; see below
 ```
 
 To play several Players from one browser, open extra tabs with `?seat=2`, `?seat=3` and so on:
@@ -41,3 +42,18 @@ each gets its own seat.
 - `src/server`: the one table, over Express and socket.io. It is authoritative and sends each
   device a view without other Players' hidden information.
 - `src/client`: the React client.
+
+## Simulating games
+
+```sh
+npm run simulate                                   # 20 games per Mode and player count
+npm run simulate -- --games 50 --seed 7            # more games, from another seed
+npm run simulate -- --mode classicChess --mode bodyCount
+```
+
+Random bots draft, deploy and move through whole games with no server or browser. After every
+action the harness checks that no piece is on a missing cell, no two pieces share a cell, no
+score has gone down, play never comes to a Player who is out, and no view holds another
+Player's hidden information. It prints how each Mode's games ended, with the share that were a
+Stalemate, and exits with an error if a game crashed, did not end or broke one of those. A
+problem is listed with its Mode, player count and seed, which replay the same game.

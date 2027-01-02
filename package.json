@@ -13,6 +13,7 @@
     "serve": "node src/server/main.ts",
     "dev": "node scripts/dev.ts",
     "test": "vitest run",
+    "simulate": "node scripts/simulate.ts",
     "typecheck": "tsc --noEmit",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
