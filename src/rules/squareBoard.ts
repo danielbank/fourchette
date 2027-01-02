@@ -119,6 +119,8 @@ function squareBoard(players: number, width: number, corner: number, sides: 2 | 
         shade: ((col + row) % 2) as 0 | 1,
         home: home.get(id)?.seat ?? null,
         backRow: home.get(id)?.backRow ?? false,
+        // The central 2×2.
+        hill: [col, row].every((n) => n === width / 2 - 1 || n === width / 2),
         x: col - (width - 1) / 2,
         y: (width - 1) / 2 - row,
       };

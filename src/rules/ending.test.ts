@@ -194,10 +194,10 @@ describe('What a Mode decides', () => {
     // First to reach the far row wins.
     register({
       name: 'Stub',
-      winners: (game) =>
-        Object.entries(game.pieces)
-          .filter(([cell, p]) => p.owner === 0 && cell.endsWith(',6'))
-          .map(() => 0),
+      winners: ({ game }) =>
+        Object.entries(game.pieces).some(([cell, p]) => p.owner === 0 && cell.endsWith(',6'))
+          ? { winners: [0], why: 'Reached the far row.' }
+          : null,
     });
     let g = position(
       3,
@@ -209,7 +209,7 @@ describe('What a Mode decides', () => {
     expect(g.phase).toBe('play');
     g = act(g, moveBy(1, '3,0', '3,1'), moveBy(2, '0,-5', '0,-4'), moveBy(0, '-1,4', '-1,6'));
     expect(g.phase).toBe('ended');
-    expect(g.game!.result).toEqual({ reason: 'mode', winners: [0] });
+    expect(g.game!.result).toEqual({ reason: 'mode', winners: [0], why: 'Reached the far row.' });
     // The winner first, then the rest by score.
     expect(g.game!.ranking).toEqual([
       { seat: 0, score: 0, rank: 1 },
@@ -236,11 +236,14 @@ describe('What a Mode decides', () => {
   });
 
   it('a Mode can break a tie for first itself, in place of Sudden Death', () => {
-    register({ name: 'Stub', breakTie: (_game, tied) => [Math.max(...tied)] });
+    register({
+      name: 'Stub',
+      breakTie: ({ tied }) => ({ winners: [Math.max(...tied)], why: 'The higher seat.' }),
+    });
     let g = position(2, { ...kings }, { turn: 1, scores: [4, 4] }, { roundLimit: 1, ...stub });
     g = act(g, moveBy(1, sq(7, 7), sq(7, 6)));
     expect(g.phase).toBe('ended');
-    expect(g.game!.result).toEqual({ reason: 'mode', winners: [1] });
+    expect(g.game!.result).toEqual({ reason: 'mode', winners: [1], why: 'The higher seat.' });
     expect(g.game!.ranking!.map((s) => [s.seat, s.rank])).toEqual([
       [1, 1],
       [0, 2],

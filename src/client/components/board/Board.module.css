@@ -37,6 +37,24 @@
 .home.backRow {
   opacity: 0.4;
 }
+.hill {
+  display: none;
+  pointer-events: none;
+}
+.hilly .hill {
+  display: inline;
+}
+.hill polygon {
+  fill: var(--hill);
+  opacity: 0.5;
+}
+.hill .ring {
+  fill: none;
+  opacity: 1;
+  stroke: #a87400;
+  stroke-width: 0.06;
+  stroke-dasharray: 0.14 0.1;
+}
 .last {
   fill: var(--hill);
   opacity: 0.28;

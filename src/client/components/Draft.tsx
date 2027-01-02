@@ -4,6 +4,7 @@ import {
   forceCap,
   forceCost,
   forceSize,
+  MODES,
   PIECE_TYPES,
   type Force,
   type GameView,
@@ -13,6 +14,7 @@ import {
 import { send } from '../socket.ts';
 import { Board } from './board/Board.tsx';
 import { PieceShape } from './board/PieceShapes.tsx';
+import { modeName } from './modeText.ts';
 import { seated } from './seated.ts';
 import css from './Draft.module.css';
 
@@ -32,7 +34,9 @@ export function Draft({ view, game }: { view: PlayerView; game: GameView }) {
       <aside className={css.rail}>
         <div>
           <h1>Draft</h1>
-          <div className={css.meta}>Body Count · {players.length} players</div>
+          <div className={css.meta}>
+            {modeName(view.settings)} · {players.length} players
+          </div>
         </div>
         {seat !== null && force ? (
           <Shop
@@ -78,6 +82,7 @@ export function Draft({ view, game }: { view: PlayerView; game: GameView }) {
             viewFrom={seat ?? 0}
             moves={NO_MOVES}
             lastMove={null}
+            hill={MODES[view.settings.mode].hill}
             onMove={() => undefined}
           />
         </div>

@@ -43,6 +43,8 @@ export function start(g: GameState, actor: PlayerId): void {
     scores: seats.map(() => 0),
     eliminated: seats.map(() => false),
     lastMove: null,
+    plies: 0,
+    lastTouch: seats.map(() => null),
     suddenDeath: 0,
     result: null,
     ranking: null,
@@ -101,20 +103,36 @@ export function move(g: GameState, actor: PlayerId, choice: MoveChoice): void {
   const { from, to } = chosen;
   const mode = modeOf(g);
 
+  const board = boardOf(g);
   const piece = game.pieces[from]!;
   const taken = game.pieces[to];
-  if (taken) game.scores[game.turn]! += mode.capture?.(boardOf(g), taken) ?? 0;
+  if (taken) game.scores[game.turn]! += mode.capture?.({ board, taken }) ?? 0;
   delete game.pieces[from];
-  game.pieces[to] = moved(boardOf(g), piece, chosen);
+  game.pieces[to] = moved(board, piece, chosen);
   game.lastMove = { from, to };
+  game.plies += 1;
+  // A Touch: a move onto a Hill cell from outside the Hill.
+  if (board.cell(to)?.hill && !board.cell(from)?.hill) game.lastTouch[game.turn] = game.plies;
   eliminateEmptyHanded(game);
 
   // The game ends on the first of: the Mode's own rule, one Player left, the Round limit
   // (or a Sudden Death Round), and a Stalemate.
-  const declared = mode.winners?.(game);
-  if (declared?.length) return end(g, game, { reason: 'mode', winners: declared });
+  const declared = mode.winners?.({ game, board });
+  if (declared) return end(g, game, { reason: 'mode', ...declared });
   if (onePlayerLeft(g, game)) return;
   if (roundOver(game) && lastRoundDecides(g, game)) return;
+  startTurn(g);
+}
+
+/**
+ * A Player's turn starts: the Mode scores it, and may rule the game over. A Player who then
+ * has pieces and no legal move is stuck, and the game is a Stalemate.
+ */
+export function startTurn(g: GameState): void {
+  const { game } = g;
+  if (g.phase !== 'play' || !game) return;
+  const ruled = modeOf(g).turnStart?.({ game, board: boardOf(g), seat: game.turn });
+  if (ruled) return end(g, game, { reason: 'mode', ...ruled });
   if (legalMoves(g).length === 0)
     end(g, game, { reason: 'stalemate', winners: [], stuck: game.turn });
 }
@@ -159,7 +177,10 @@ function onePlayerLeft(g: GameState, game: Game): boolean {
     const roundsLeft = Math.max(0, g.settings.roundLimit - game.round);
     game.scores[seat]! += modeOf(g).survivorCredit?.({ game, seat, roundsLeft }) ?? 0;
   }
-  end(g, game, { reason: 'lastPlayer', winners: leaders(game.scores) });
+  const tied = leaders(game.scores);
+  const settled = tied.length > 1 && modeOf(g).breakTie?.({ game, board: boardOf(g), tied });
+  if (settled) end(g, game, { reason: 'mode', ...settled });
+  else end(g, game, { reason: 'lastPlayer', winners: tied });
   return true;
 }
 
@@ -193,8 +214,8 @@ function lastRoundDecides(g: GameState, game: Game): boolean {
   const reason = extra ? 'suddenDeath' : 'roundLimit';
   const tied = leaders(game.scores);
   if (tied.length === 1) return (end(g, game, { reason, winners: tied }), true);
-  const settled = modeOf(g).breakTie?.(game, tied);
-  if (settled?.length) return (end(g, game, { reason: 'mode', winners: settled }), true);
+  const settled = modeOf(g).breakTie?.({ game, board: boardOf(g), tied });
+  if (settled) return (end(g, game, { reason: 'mode', ...settled }), true);
   if (game.suddenDeath >= SUDDEN_DEATH_ROUNDS)
     return (end(g, game, { reason, winners: tied }), true);
   game.suddenDeath += 1;

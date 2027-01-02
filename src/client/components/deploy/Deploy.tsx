@@ -12,6 +12,8 @@ import {
   type Player,
   type PlayerView,
   type Seat,
+  MODES,
+  type Mode,
 } from '../../../rules/index.ts';
 import { send } from '../../socket.ts';
 import { BoardSvg, CellView } from '../board/Board.tsx';
@@ -28,6 +30,7 @@ export function Deploy({ view, game }: { view: PlayerView; game: GameView }) {
   const board = createBoard(players.length);
   const seat = game.yourSeat;
   const force = seat === null ? null : game.draft.forces[seat];
+  const mode = MODES[view.settings.mode];
 
   return (
     <div className={css.deploy}>
@@ -35,6 +38,7 @@ export function Deploy({ view, game }: { view: PlayerView; game: GameView }) {
         <Table
           board={board}
           players={players}
+          mode={mode}
           seat={seat}
           force={force}
           placed={game.deploy.placed[seat] ?? NOTHING}
@@ -43,12 +47,12 @@ export function Deploy({ view, game }: { view: PlayerView; game: GameView }) {
       ) : (
         <>
           <aside className={css.rail}>
-            <Heading players={players.length} />
+            <Heading players={players.length} mode={mode.name} />
             <p className={css.note}>The Players are deploying their Forces.</p>
           </aside>
           <div className={css.play}>
             <div className={css.boardwrap}>
-              <BoardSvg board={board} viewFrom={0}>
+              <BoardSvg board={board} viewFrom={0} hill={mode.hill}>
                 <Cells board={board} players={players} />
               </BoardSvg>
             </div>
@@ -60,11 +64,13 @@ export function Deploy({ view, game }: { view: PlayerView; game: GameView }) {
   );
 }
 
-function Heading({ players }: { players: number }) {
+function Heading({ players, mode }: { players: number; mode: string }) {
   return (
     <div>
       <h1>Deployment</h1>
-      <div className={css.meta}>Body Count · {players} players</div>
+      <div className={css.meta}>
+        {mode} · {players} players
+      </div>
     </div>
   );
 }
@@ -81,6 +87,7 @@ interface TableProps {
   placed: Arrangement;
   /** Ready: nothing can be rearranged until the Player un-Readies. */
   locked: boolean;
+  mode: Mode;
 }
 
 /** A piece being dragged: where it came from, and where the pointer is once it has moved. */
@@ -91,7 +98,7 @@ interface Drag {
   moved: boolean;
 }
 
-function Table({ board, players, seat, force, placed, locked }: TableProps) {
+function Table({ board, players, mode, seat, force, placed, locked }: TableProps) {
   // Taps land faster than the server answers, so the arrangement on its way there is shown meanwhile.
   const [sending, setSending] = useState<Arrangement | null>(null);
   const sends = useRef(0);
@@ -175,7 +182,7 @@ function Table({ board, players, seat, force, placed, locked }: TableProps) {
       }}
     >
       <aside className={css.rail} data-tray style={colour}>
-        <Heading players={players.length} />
+        <Heading players={players.length} mode={mode.name} />
         <section className={css.tray} aria-labelledby="deploy-tray">
           <h2 id="deploy-tray" className={css.sub}>
             Your tray
@@ -234,7 +241,7 @@ function Table({ board, players, seat, force, placed, locked }: TableProps) {
       </aside>
       <div className={css.play}>
         <div className={css.boardwrap} style={colour}>
-          <BoardSvg board={board} viewFrom={seat}>
+          <BoardSvg board={board} viewFrom={seat} hill={mode.hill}>
             <Cells
               board={board}
               players={players}

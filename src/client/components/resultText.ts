@@ -23,7 +23,7 @@ export function resultText(
       ? `Still level after ${suddenDeath} Sudden Death Rounds.`
       : `Led alone after Sudden Death Round ${suddenDeath}.`,
     lastPlayer: 'One Player was left, and the scores decided it.',
-    mode: '',
+    mode: result.why ?? '',
   }[result.reason];
   return { headline, why };
 }

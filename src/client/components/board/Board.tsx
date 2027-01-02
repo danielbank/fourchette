@@ -30,6 +30,8 @@ interface Props {
   lastMove: { from: CellId; to: CellId } | null;
   /** The game is over: every pawn's Lane is shown, in its Target's colour. */
   reveal?: boolean;
+  /** Whether the Hill is marked. */
+  hill?: boolean;
   onMove(move: Move): void;
 }
 
@@ -63,6 +65,7 @@ export function Board({
   moves,
   lastMove,
   reveal = false,
+  hill = false,
   onMove,
 }: Props) {
   const [picked, setPicked] = useState<CellId | null>(null);
@@ -91,7 +94,7 @@ export function Board({
 
   return (
     <div className={css.wrap}>
-      <BoardSvg board={board} viewFrom={viewFrom}>
+      <BoardSvg board={board} viewFrom={viewFrom} hill={hill}>
         {board.cells.map((c) => (
           <CellView
             key={c.id}
@@ -165,17 +168,20 @@ export function Board({
 export function BoardSvg({
   board,
   viewFrom,
+  hill = false,
   children,
 }: {
   board: BoardShape;
   viewFrom: Seat;
+  /** Whether the Hill is marked: it is there in every game, and matters in some Modes. */
+  hill?: boolean;
   children: ReactNode;
 }) {
   const half =
     Math.max(...board.cells.map((c) => Math.max(Math.abs(c.x), Math.abs(c.y)))) + 0.5 + PAD;
   return (
     <svg
-      className={css.board}
+      className={`${css.board} ${hill ? css.hilly : ''}`}
       viewBox={`${-half} ${-half} ${2 * half} ${2 * half}`}
       role="group"
       aria-label="The board, your Home Side nearest you"
@@ -228,6 +234,16 @@ export function CellView(props: CellProps) {
           style={{ fill: `var(--${seats[c.home]?.colour})` }}
           points={points}
         />
+      ) : null}
+      {c.hill ? (
+        <g className={css.hill} data-testid="hill">
+          <polygon points={points} />
+          <polygon
+            className={css.ring}
+            points={points}
+            transform={`translate(${c.x} ${c.y}) scale(0.78) translate(${-c.x} ${-c.y})`}
+          />
+        </g>
       ) : null}
       {last ? <polygon className={css.last} points={points} /> : null}
       {selected ? <polygon className={css.selected} points={points} /> : null}

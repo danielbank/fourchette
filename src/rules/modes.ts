@@ -1,24 +1,96 @@
 /** What a Mode decides: how points are scored, and when and for whom the game ends. */
 import type { Board, Seat } from './board.ts';
 import type { Piece } from './movement.ts';
-import type { Game, ModeId } from './types.ts';
+import { SUDDEN_DEATH_ROUNDS, type Game, type ModeId } from './types.ts';
+
+/** A Mode's ruling that the game is over: who wins, and what decided it, in a sentence. */
+export interface Verdict {
+  winners: Seat[];
+  why: string;
+}
 
 export interface Mode {
   name: string;
+  /** Whether the Mode scores the Hill, so that it is drawn and counted. */
+  hill?: boolean;
+  /** Whether the Mode awards no points at all, so that there is no score to show. */
+  scoreless?: boolean;
   /** The points a Player scores when their move takes this piece. */
-  capture?(board: Board, taken: Piece): number;
-  /** Asked after every move: the Players who win here and now, if the Mode ends the game. */
-  winners?(game: Game): Seat[] | null;
+  capture?(at: { board: Board; taken: Piece }): number;
+  /** Asked after every move: a ruling, if the Mode ends the game here and now. */
+  winners?(at: { game: Game; board: Board }): Verdict | null;
+  /** Called as a Player's turn starts. It may score, and may rule the game over. */
+  turnStart?(at: { game: Game; board: Board; seat: Seat }): Verdict | null;
   /** What a sole survivor is credited for the Rounds that will not be played. */
-  survivorCredit?(left: { game: Game; seat: Seat; roundsLeft: number }): number;
-  /** A tie for first: the winners if the Mode settles it itself, or null for Sudden Death. */
-  breakTie?(game: Game, tied: Seat[]): Seat[] | null;
+  survivorCredit?(at: { game: Game; seat: Seat; roundsLeft: number }): number;
+  /** A tie for first: a ruling if the Mode settles it itself, or null for Sudden Death. */
+  breakTie?(at: { game: Game; board: Board; tied: Seat[] }): Verdict | null;
 }
 
+/** What each seat has on the Hill: every piece counts one, and a king two. */
+export function onHill(game: Game, board: Board): number[] {
+  const counts = game.seats.map(() => 0);
+  for (const [cell, piece] of Object.entries(game.pieces)) {
+    if (board.cell(cell)?.hill) counts[piece.owner]! += piece.type === 'king' ? 2 : 1;
+  }
+  return counts;
+}
+
+const alive = (game: Game): Seat[] => game.eliminated.flatMap((out, seat) => (out ? [] : [seat]));
+
 export const MODES: Record<ModeId, Mode> = {
+  kingOfTheHill: {
+    name: 'King of the Hill',
+    hill: true,
+    // A Player who starts their turn with more on the Hill than every other Player scores 1.
+    turnStart({ game, board, seat }) {
+      const counts = onHill(game, board);
+      if (counts.every((n, s) => s === seat || n < counts[seat]!)) game.scores[seat]! += 1;
+      return null;
+    },
+    survivorCredit: ({ roundsLeft }) => roundsLeft,
+    // Level on points: the tied Player with the most recent Touch, if any of them has one.
+    breakTie({ game, tied }) {
+      const touched = tied.filter((seat) => game.lastTouch[seat] != null);
+      if (touched.length === 0) return null;
+      const latest = touched.reduce((a, b) => (game.lastTouch[a]! > game.lastTouch[b]! ? a : b));
+      return { winners: [latest], why: 'Level on points, and the last of them to touch the Hill.' };
+    },
+  },
+  lastManOnTheHill: {
+    name: 'Last Man on the Hill',
+    hill: true,
+    scoreless: true,
+    winners({ game }) {
+      const left = alive(game);
+      return left.length === 1 ? { winners: left, why: 'The last Player left.' } : null;
+    },
+    // Once the final Round is played: the first to start their turn alone on the Hill.
+    turnStart({ game, board, seat }) {
+      if (game.suddenDeath === 0) return null;
+      const counts = onHill(game, board);
+      const alone = counts[seat]! > 0 && counts.every((n, s) => s === seat || n === 0);
+      return alone ? { winners: [seat], why: 'Started a turn alone on the Hill.' } : null;
+    },
+    // Nothing is scored, so every Round ends level. After the last extra Round, the most on
+    // the Hill wins it.
+    breakTie({ game, board }) {
+      if (game.suddenDeath < SUDDEN_DEATH_ROUNDS) return null;
+      const counts = onHill(game, board);
+      const left = alive(game);
+      const most = Math.max(...left.map((seat) => counts[seat]!));
+      return {
+        winners: left.filter((seat) => counts[seat] === most),
+        why:
+          most > 0
+            ? `Most on the Hill after ${SUDDEN_DEATH_ROUNDS} extra Rounds.`
+            : `Nobody was on the Hill after ${SUDDEN_DEATH_ROUNDS} extra Rounds.`,
+      };
+    },
+  },
   bodyCount: {
     name: 'Body Count',
     // A capture scores the captured piece's cost as it stands, so a promoted queen is 9.
-    capture: (board, taken) => board.costs[taken.type],
+    capture: ({ board, taken }) => board.costs[taken.type],
   },
 };

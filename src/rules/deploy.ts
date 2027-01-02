@@ -46,20 +46,24 @@ export function deploy(g: GameState, actor: PlayerId, asked: unknown): void {
   game.deploy.placed[seat] = placed;
 }
 
-/** Ready is there once every piece is placed; un-Ready reopens, until the last Player readies. */
-export function deployReady(g: GameState, actor: PlayerId, on: boolean): void {
+/**
+ * Ready is there once every piece is placed; un-Ready reopens, until the last Player readies.
+ * Returns whether that was the last Ready, so that play has begun.
+ */
+export function deployReady(g: GameState, actor: PlayerId, on: boolean): boolean {
   const { game, seat } = deploying(g, actor);
   const left = unplaced(game.draft.forces[seat]!, game.deploy.placed[seat]!);
   if (on && Object.values(left).some((n) => n > 0))
     throw new RuleError('Place every piece before you are Ready');
   game.deploy.ready[seat] = on === true;
-  if (!game.deploy.ready.every(Boolean)) return;
+  if (!game.deploy.ready.every(Boolean)) return false;
 
   // Every arrangement is revealed together, and play begins.
   game.deploy.placed.forEach((cells, owner) => {
     for (const [cell, type] of Object.entries(cells)) game.pieces[cell] = { type, owner };
   });
   g.phase = 'play';
+  return true;
 }
 
 /** The cells of one row of a home, from its middle outward. */

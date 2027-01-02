@@ -17,6 +17,14 @@ describe('Telling how a game ended', () => {
     );
   });
 
+  it("gives the Mode's own reason when the Mode decided it", () => {
+    const why = 'Started a turn alone on the Hill.';
+    expect(resultText({ reason: 'mode', winners: [1], why }, names, 2)).toEqual({
+      headline: 'Bo wins',
+      why,
+    });
+  });
+
   it('names everyone who shares a win', () => {
     expect(resultText({ reason: 'suddenDeath', winners: [0, 1, 2] }, names, 5)).toEqual({
       headline: 'Ada, Bo, and Cy share the win',

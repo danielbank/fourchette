@@ -16,7 +16,8 @@ export function act(state: GameState, ...steps: [PlayerId, Action][]): GameState
 
 /** A lobby with Players p0, p1, … joined; p0 is the host. */
 export function lobby(players: number, settings: Partial<Settings> = {}): GameState {
-  let g = newGame(settings);
+  // Body Count unless a test asks for another Mode: the simplest scoring to reason about.
+  let g = newGame({ mode: 'bodyCount', ...settings });
   for (let i = 0; i < players; i++) {
     g = act(g, [`p${i}`, { type: 'join', name: `P${i}`, colour: COLOURS[i]! }]);
   }
