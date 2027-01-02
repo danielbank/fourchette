@@ -1,7 +1,7 @@
 /** What a Mode decides: how points are scored, and when and for whom the game ends. */
 import type { Board, Seat } from './board.ts';
 import type { Piece } from './movement.ts';
-import { SUDDEN_DEATH_ROUNDS, type Game, type ModeId } from './types.ts';
+import { SUDDEN_DEATH_ROUNDS, type Game, type ModeId, type Settings } from './types.ts';
 
 /** A Mode's ruling that the game is over: who wins, and what decided it, in a sentence. */
 export interface Verdict {
@@ -15,6 +15,12 @@ export interface Mode {
   hill?: boolean;
   /** Whether the Mode scores Regions, so that they and their owners are drawn. */
   regions?: boolean;
+  /** Whether the Mode is won with a king on a Back Row, so that each Player's nearest is shown. */
+  flag?: boolean;
+  /** The fewest kings a Force may hold, unless the table says otherwise: none if left out. */
+  kingMinimum?: number;
+  /** Whether a pawn may promote to a king, unless the table says otherwise: not if left out. */
+  kingPromotion?: boolean;
   /** Whether the Mode awards no points at all, so that there is no score to show. */
   scoreless?: boolean;
   /** The points a Player scores when their move takes this piece. */
@@ -36,6 +42,37 @@ export function onHill(game: Game, board: Board): number[] {
     if (board.cell(cell)?.hill) counts[piece.owner]! += piece.type === 'king' ? 2 : 1;
   }
   return counts;
+}
+
+/** The fewest kings a Force may hold at this table. */
+export const kingMinimum = (settings: Settings): number =>
+  settings.kingMinimum ?? MODES[settings.mode].kingMinimum ?? 0;
+
+/** Whether a pawn may promote to a king at this table. */
+export const kingPromotion = (settings: Settings): boolean =>
+  settings.kingPromotion ?? MODES[settings.mode].kingPromotion ?? false;
+
+/**
+ * How many rows each seat's nearest king is from the Back Row of another Player still in the
+ * game: none when it stands on one. Null for a seat with no king, or with nobody to reach.
+ */
+export function kingRows(game: Game, board: Board): (number | null)[] {
+  return game.seats.map((_, seat) => {
+    const goals = alive(game).filter((other) => other !== seat);
+    const rows = Object.entries(game.pieces)
+      .filter(([, piece]) => piece.owner === seat && piece.type === 'king')
+      .flatMap(([cell]) => goals.map((goal) => board.rowsFrom(cell, goal)));
+    return rows.length > 0 ? Math.min(...rows) : null;
+  });
+}
+
+/** Whether a seat has a king standing on the Back Row of another Player still in the game. */
+function kingHome(game: Game, board: Board, seat: Seat): boolean {
+  return Object.entries(game.pieces).some(([id, piece]) => {
+    const cell = board.cell(id);
+    if (piece.owner !== seat || piece.type !== 'king' || !cell?.backRow) return false;
+    return cell.home !== null && cell.home !== seat && !game.eliminated[cell.home];
+  });
 }
 
 const alive = (game: Game): Seat[] => game.eliminated.flatMap((out, seat) => (out ? [] : [seat]));
@@ -107,6 +144,45 @@ export const MODES: Record<ModeId, Mode> = {
         : null;
     },
     survivorCredit: ({ board, roundsLeft }) => board.regions.length * roundsLeft,
+  },
+  reverseCaptureTheFlag: {
+    name: 'Reverse Capture the Flag',
+    flag: true,
+    scoreless: true,
+    kingMinimum: 1,
+    kingPromotion: true,
+    winners({ game }) {
+      const left = alive(game);
+      return left.length === 1 ? { winners: left, why: 'The last Player left.' } : null;
+    },
+    // A king that reaches a Back Row, or is promoted on one, has to last until its Player's
+    // next turn starts.
+    turnStart: ({ game, board, seat }) =>
+      kingHome(game, board, seat)
+        ? { winners: [seat], why: "Started a turn with a king on another Player's Back Row." }
+        : null,
+    // Nothing is scored, so every Round ends level: the nearest king decides it.
+    breakTie({ game, board }) {
+      const rows = kingRows(game, board);
+      const racing = alive(game).filter((seat) => rows[seat] != null);
+      const best = Math.min(...racing.map((seat) => rows[seat]!));
+      const nearest = racing.filter((seat) => rows[seat] === best);
+      if (nearest.length === 1)
+        return {
+          winners: nearest,
+          why: 'Had the king nearest a Back Row at the end of the Round.',
+        };
+      if (game.suddenDeath < SUDDEN_DEATH_ROUNDS) return null;
+      return nearest.length > 0
+        ? {
+            winners: nearest,
+            why: `Kings equally near a Back Row after ${SUDDEN_DEATH_ROUNDS} extra Rounds.`,
+          }
+        : {
+            winners: alive(game),
+            why: `No king on the board after ${SUDDEN_DEATH_ROUNDS} extra Rounds.`,
+          };
+    },
   },
   bodyCount: {
     name: 'Body Count',

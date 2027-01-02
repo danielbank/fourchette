@@ -18,7 +18,7 @@ export interface Piece {
   zig?: 0 | 1;
 }
 
-/** What a pawn may promote to on its Target's Back Row. */
+/** What a pawn may promote to on its Target's Back Row, and a king too where the table allows it. */
 export const PROMOTIONS: PieceType[] = ['queen', 'rook', 'bishop', 'knight'];
 
 /** What stands where. */
@@ -74,7 +74,12 @@ export function lanePath(board: Board, from: CellId, lane: Lane): CellId[] {
 type Step = (from: CellId, heading: number) => CellId | null;
 
 /** Every move the piece on a cell could make, ignoring whose turn it is. */
-export function movesFrom(board: Board, position: Position, from: CellId): Move[] {
+export function movesFrom(
+  board: Board,
+  position: Position,
+  from: CellId,
+  promotions: PieceType[] = PROMOTIONS,
+): Move[] {
   const piece = position.pieces[from];
   if (!piece || !board.cell(from)) return [];
   const moves: Move[] = [];
@@ -123,7 +128,7 @@ export function movesFrom(board: Board, position: Position, from: CellId): Move[
         const arrive = (to: CellId, capture: boolean) => {
           const there = board.cell(to);
           const promotes = there?.home === lane.target && there.backRow;
-          for (const promote of promotes ? PROMOTIONS : [undefined]) {
+          for (const promote of promotes ? promotions : [undefined]) {
             moves.push({
               from,
               to,

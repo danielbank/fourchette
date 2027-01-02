@@ -245,6 +245,33 @@ describe.each([2, 3, 4, 6])('%i devices playing Territories', (players) => {
   });
 });
 
+describe.each([2, 3, 5])('%i devices playing Reverse Capture the Flag', (players) => {
+  it('no device may be Ready without a king', async () => {
+    const devices = await table(players, 1, { mode: 'reverseCaptureTheFlag', roundLimit: 3 });
+    expect(await devices[0]!.act({ type: 'start' })).toEqual({ ok: true });
+    const drafting = await devices[1]!.view(inDraft);
+    expect(drafting.draftBlocked).toMatch(/one piece/);
+    await devices[1]!.act({ type: 'draft', force: { pawn: 2 } });
+    expect(await devices[1]!.act({ type: 'ready', ready: true })).toEqual({
+      ok: false,
+      error: 'Draft at least 1 king before you are Ready',
+    });
+    expect((await devices[1]!.view((v) => /king/.test(v.draftBlocked ?? ''))).phase).toBe('draft');
+  });
+
+  it('a quiet game is decided on the kings, with nothing scored', async () => {
+    const devices = await table(players, 1, { mode: 'reverseCaptureTheFlag', roundLimit: 3 });
+    const [first] = await begin(devices);
+    expect(first!.game!.kingRows).toHaveLength(players);
+    const ends = await playOut(devices);
+    const { result, scores } = ends[0]!.game!;
+    expect(scores).toEqual(Array(players).fill(0));
+    expect(result!.reason).toBe('mode');
+    expect(result!.winners.length).toBeGreaterThan(0);
+    for (const v of ends) expect(v.game!.result).toEqual(result);
+  });
+});
+
 describe.each([2, 3, 4, 6])('%i devices capturing whenever they can', (players) => {
   it('the game ends for every device with the same result, and every Target shown', async () => {
     const devices = await table(players);

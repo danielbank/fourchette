@@ -70,6 +70,14 @@ export function Game({ view, game }: { view: PlayerView; game: GameView }) {
                   {game.onHill[seat]} on the Hill
                 </span>
               ) : null}
+              {game.kingRows && !game.eliminated[seat] ? (
+                <span
+                  className={game.kingRows[seat] === 0 ? css.onHill : css.holds}
+                  data-testid="king-rows"
+                >
+                  {kingRowsText(game.kingRows[seat] ?? null)}
+                </span>
+              ) : null}
               {game.owners ? (
                 <span className={css.holds} data-testid="regions-owned">
                   {regionsText(game.owners.filter((owner) => owner === seat).length)}
@@ -84,6 +92,13 @@ export function Game({ view, game }: { view: PlayerView; game: GameView }) {
       </aside>
     </div>
   );
+}
+
+/** How near a Player's nearest king is to a Back Row it could win on. */
+function kingRowsText(rows: number | null): string {
+  if (rows === null) return 'no king';
+  if (rows === 0) return 'king on a Back Row';
+  return `${rows} ${rows === 1 ? 'row' : 'rows'} to go`;
 }
 
 const regionsText = (n: number) => `${n} ${n === 1 ? 'Region' : 'Regions'}`;

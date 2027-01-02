@@ -46,6 +46,7 @@ export function Draft({ view, game }: { view: PlayerView; game: GameView }) {
             costs={board.costs}
             colour={players[seat]?.colour ?? 'red'}
             locked={game.draft.ready[seat] === true}
+            blocked={view.draftBlocked}
           />
         ) : (
           <p className={css.note}>The Players are drafting their Forces.</p>
@@ -101,9 +102,11 @@ interface ShopProps {
   colour: string;
   /** Ready: the Force cannot be edited until the Player un-Readies. */
   locked: boolean;
+  /** Why the Force cannot be locked yet, as the server has it. */
+  blocked: string | null;
 }
 
-function Shop({ force: drafted, budget, cap, costs, colour, locked }: ShopProps) {
+function Shop({ force: drafted, budget, cap, costs, colour, locked, blocked }: ShopProps) {
   // Taps land faster than the server answers, so the Force on its way there is shown meanwhile.
   const [sending, setSending] = useState<Force | null>(null);
   const sends = useRef(0);
@@ -183,7 +186,7 @@ function Shop({ force: drafted, budget, cap, costs, colour, locked }: ShopProps)
         <button
           className={css.primary}
           onClick={() => void send({ type: 'ready', ready: true })}
-          disabled={size === 0}
+          disabled={size === 0 || blocked !== null}
         >
           Ready
         </button>
@@ -191,9 +194,7 @@ function Shop({ force: drafted, budget, cap, costs, colour, locked }: ShopProps)
       <p className={css.note}>
         {locked
           ? 'Your Force is locked. You can change it until the last Player is Ready.'
-          : size === 0
-            ? 'Draft at least one piece. Budget you do not spend is lost.'
-            : 'Budget you do not spend is lost.'}
+          : `${blocked ? `${blocked}. ` : ''}Budget you do not spend is lost.`}
       </p>
     </section>
   );

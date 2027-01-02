@@ -19,7 +19,8 @@ export interface Player {
 export type Phase = 'lobby' | 'draft' | 'deploy' | 'play' | 'ended';
 
 /** The Modes that can be played. */
-export type ModeId = 'kingOfTheHill' | 'lastManOnTheHill' | 'territories' | 'bodyCount';
+export type ModeId =
+  'kingOfTheHill' | 'lastManOnTheHill' | 'territories' | 'reverseCaptureTheFlag' | 'bodyCount';
 
 export interface Settings {
   mode: ModeId;
@@ -27,12 +28,18 @@ export interface Settings {
   roundLimit: number;
   /** What each Player may spend in the Draft; null for the default at that number of Players. */
   budget: number | null;
+  /** The fewest kings a Force may hold; null for the Mode's own default. */
+  kingMinimum: number | null;
+  /** Whether a pawn may promote to a king; null for the Mode's own default. */
+  kingPromotion: boolean | null;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
   mode: 'kingOfTheHill',
   roundLimit: 25,
   budget: null,
+  kingMinimum: null,
+  kingPromotion: null,
 };
 
 /** The most extra Rounds a tie for first is played on for. */
@@ -163,6 +170,8 @@ export interface PlayerView {
   settings: Settings;
   /** Why the host cannot start the game yet, or null if they can. */
   startBlocked: string | null;
+  /** In the Draft: why the viewer cannot be Ready yet, or null if they can or already are. */
+  draftBlocked: string | null;
   game: GameView | null;
 }
 
@@ -195,4 +204,9 @@ export interface GameView extends Omit<Game, 'pieces' | 'draft' | 'deploy' | 'ow
   onHill: number[] | null;
   /** In a Mode that scores Regions: who owns each of the board's Regions. */
   owners: (Seat | null)[] | null;
+  /**
+   * In Reverse Capture the Flag: how many rows each seat's nearest king is from a surviving
+   * enemy's Back Row, or null for a seat with no king.
+   */
+  kingRows: (number | null)[] | null;
 }

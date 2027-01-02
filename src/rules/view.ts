@@ -1,6 +1,7 @@
 import type { Board, CellId } from './board.ts';
 import { laneOf, type Piece } from './movement.ts';
-import { MODES, onHill } from './modes.ts';
+import { draftBlocked } from './draft.ts';
+import { kingRows, MODES, onHill } from './modes.ts';
 import { boardOf, legalMoves, startBlocked } from './play.ts';
 import type { GameState, GameView, PieceView, PlayerId, PlayerView } from './types.ts';
 
@@ -13,8 +14,15 @@ export function viewFor(state: GameState, viewer: PlayerId): PlayerView {
     you: state.players.some((p) => p.id === viewer) ? viewer : null,
     settings: state.settings,
     startBlocked: state.phase === 'lobby' ? startBlocked(state) : null,
+    draftBlocked: draftBlockedFor(state, viewer),
     game: gameView(state, viewer),
   };
+}
+
+function draftBlockedFor(state: GameState, viewer: PlayerId): string | null {
+  const seat = state.game?.seats.indexOf(viewer) ?? -1;
+  if (state.phase !== 'draft' || seat === -1 || state.game?.draft.ready[seat]) return null;
+  return draftBlocked(state, seat);
 }
 
 function gameView(state: GameState, viewer: PlayerId): GameView | null {
@@ -43,6 +51,7 @@ function gameView(state: GameState, viewer: PlayerId): GameView | null {
     moves: seat === game.turn ? legalMoves(state) : [],
     onHill: MODES[state.settings.mode].hill ? onHill(game, board) : null,
     owners: MODES[state.settings.mode].regions ? game.owners : null,
+    kingRows: MODES[state.settings.mode].flag ? kingRows(game, board) : null,
   };
 }
 

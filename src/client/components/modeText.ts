@@ -13,6 +13,8 @@ export function modeBlurb(settings: Settings): string {
       return `${rounds} Nothing is scored. After the last round, the first Player to start a turn alone on the Hill wins.`;
     case 'territories':
       return `${rounds} Start your turn as the only Player in a Region to own it. Every Region you own scores a point each turn.`;
+    case 'reverseCaptureTheFlag':
+      return `${rounds} Start your turn with a king on another Player's Back Row to win. Pawns may promote to kings.`;
     case 'bodyCount':
       return `${rounds} A capture scores the price of the piece taken.`;
   }
@@ -30,6 +32,10 @@ export function modeNote(settings: Settings, at: { round: number; suddenDeath: n
         : `Nothing is scored. After Round ${settings.roundLimit}, the first Player to start a turn alone on the Hill wins.`;
     case 'territories':
       return 'Start your turn as the only Player in a Region to own it. Every Region you own scores a point each turn, and owning them all wins.';
+    case 'reverseCaptureTheFlag':
+      return at.suddenDeath > 0
+        ? "Start your turn with a king on another Player's Back Row to win. Otherwise the nearest king wins when a Round ends."
+        : `Start your turn with a king on another Player's Back Row to win. After Round ${settings.roundLimit}, the nearest king wins.`;
     case 'bodyCount':
       return 'A capture scores the price of the piece taken.';
   }
